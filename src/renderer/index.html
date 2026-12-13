@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<!-- Strict on purpose. Nothing loads from the network, so nothing needs to be
+     allowed from it. style-src has no 'unsafe-inline': that permission is the
+     exact thing this policy exists to refuse, so every visual state here is a
+     class or a custom property set from the stylesheet, never a style
+     attribute. img-src and media-src name the media scheme because this window
+     genuinely shows local files: the video underneath, and every picture and
+     clip laid on top of it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: justoverlay-media:; media-src 'self' justoverlay-media:;">
+
+<title>Just Overlay</title>
+<link rel="stylesheet" href="kit/kit.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Space for the mac traffic lights, which sit over the content. 28px, and
+     the whole strip drags the window. -->
+<div class="titlebar"></div>
+
+<div id="app">
+
+  <!-- Nothing opened yet: the kit's start block, filled in by app.js. -->
+  <div id="start"></div>
+
+  <!-- A video is open: the kit's studio layout, region by region. -->
+  <div id="editor" class="k-studio" hidden>
+
+    <!-- The layer list grows with its layers, so on a short window this column scrolls as a whole (the kit's rule for a window shorter than every region's least): data-k-scrolls says so for the fit check. -->
+    <div class="k-studio-main" data-k-scrolls>
+      <!-- The frame keeps the video's own shape, so a fraction across the
+           preview is the same fraction across the finished picture. -->
+      <div class="k-preview" id="frame">
+        <video id="video" preload="auto" playsinline muted></video>
+        <div class="k-preview-layer layers" id="layers"></div>
+        <div class="guide guide-x" id="guide-x" hidden></div>
+        <div class="guide guide-y" id="guide-y" hidden></div>
+      </div>
+
+      <div class="k-transport">
+        <button type="button" id="play" class="btn btn-ghost btn-tight" data-t>Play</button>
+        <input type="range" id="scrub" class="scrub" min="0" max="2000" step="1" value="0" aria-label="Playhead" data-t-aria-label="Playhead">
+        <span class="k-time" id="time">0:00 / 0:00</span>
+      </div>
+
+      <div class="k-timeline-head">
+        <h3><span data-t>Layers, top one first</span> <span class="hint" data-t>(the number is the one messages use)</span></h3>
+        <div class="k-timeline-tools">
+          <button type="button" id="layer-up" class="btn btn-ghost btn-tight" data-t>Bring forward</button>
+          <button type="button" id="layer-down" class="btn btn-ghost btn-tight" data-t>Send back</button>
+        </div>
+      </div>
+
+      <div class="k-track" id="layer-track">
+        <ul class="k-list layer-list" id="layer-list" role="listbox" aria-label="Layers, top one first" data-t-aria-label="Layers, top one first"></ul>
+        <p class="hint" id="undo-note" role="status" hidden><span id="undo-text"></span> <button type="button" id="undo" class="linky" data-t>Undo</button></p>
+        <p class="hint" id="layer-hint"></p>
+        <p class="hint" id="open-note"></p>
+        <p class="hint" id="preview-note" role="status" hidden></p>
+        <p class="hint" data-t>Drag a layer to move it, and its corners to resize it. It lines up with the middle, the thirds, the edges and the other layers as it passes them. By keyboard: choose a layer in the list with the arrow keys, then hold Alt and press an arrow to move it, or press [ and ] to make it smaller or bigger. The boxes under "Where it sits" do the same.</p>
+      </div>
+
+      <!-- The selected layer: what it is, and when it is on screen. -->
+      <section class="k-detail" id="layer-panel" hidden>
+        <div class="detail-who">
+          <p class="k-cap" data-t>This layer</p>
+          <p class="name" id="layer-name"></p>
+          <p class="hint mono" id="layer-facts"></p>
+          <button type="button" id="layer-remove" class="btn btn-ghost btn-tight remove-layer"><i data-icon="trash"></i><span data-t>Remove this layer</span></button>
+        </div>
+        <div class="detail-where" role="group" aria-label="Where it sits" data-t-aria-label="Where it sits">
+          <p class="detail-label" data-t>Where it sits, in per cent of the frame</p>
+          <div class="row pos-row">
+            <label class="detail-label" for="pos-x"><span data-t>Across</span> <input type="number" id="pos-x" class="pos-box" step="1"></label>
+            <label class="detail-label" for="pos-y"><span data-t>Down</span> <input type="number" id="pos-y" class="pos-box" step="1"></label>
+            <label class="detail-label" for="pos-w"><span data-t>Width</span> <input type="number" id="pos-w" class="pos-box" step="1"></label>
+          </div>
+          <p class="hint" id="pos-note" role="status" hidden></p>
+        </div>
+        <div class="detail-when">
+          <label class="detail-label" for="window-range"><span data-t>When it is on screen</span> <span class="pill mono" id="window-read">0:00.0 to 0:00.0</span></label>
+          <div id="window-range"></div>
+          <div class="row wrap detail-buttons">
+            <button type="button" id="from-here" class="btn btn-ghost btn-tight" data-t>Start here</button>
+            <button type="button" id="until-here" class="btn btn-ghost btn-tight" data-t>End here</button>
+            <button type="button" id="whole" class="btn btn-ghost btn-tight" data-t>The whole video</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="k-side" id="side">
+
+      <!-- The settings, in tabs so none sits out of sight under a scroll: how a
+           layer looks, how it comes and goes, and how the video is saved.
+           app.js builds the tab row (Kit.tabs) and shows one panel at a time. -->
+      <div class="k-side-settings" id="settings">
+        <div id="side-tabs" class="k-settings-tabs"></div>
+
+        <!-- Add on top: a picture, a clip or a shape. Dropping them on the
+             window does the same, and so does dropping a folder of them. -->
+        <section class="k-section side-panel" id="panel-add">
+          <div class="row wrap tray-buttons">
+            <button type="button" id="add-image" class="btn btn-ghost btn-tight"><i data-icon="photo"></i><span data-t>A picture</span></button>
+            <button type="button" id="add-video" class="btn btn-ghost btn-tight"><i data-icon="video"></i><span data-t>A video</span></button>
+            <button type="button" id="add-shape" class="btn btn-ghost btn-tight"><i data-icon="shape"></i><span data-t>A shape</span></button>
+          </div>
+          <p class="hint" data-t>Or drop pictures, clips or a folder of them on the window. A video dropped here becomes a layer on top.</p>
+          <button type="button" id="replace-base" class="linky" data-t>Change the video underneath</button>
+        </section>
+
+        <section class="k-section side-panel" id="panel-look" hidden>
+          <p class="hint" id="look-none" data-t>Choose a layer in the list to set these.</p>
+          <div id="look-fields" hidden>
+            <div class="k-field panel-row" id="shape-field" hidden>
+              <label for="color" data-t>Color</label>
+              <div id="color"></div>
+              <label class="k-check"><input type="checkbox" id="outline"> <span data-t>Outline only</span></label>
+            </div>
+
+            <div class="k-field panel-row">
+              <label for="opacity"><span data-t>How solid it is</span> <span class="pill" id="opacity-read">100%</span></label>
+              <input type="range" id="opacity" min="5" max="100" step="1" value="100">
+            </div>
+
+            <div class="k-field panel-row" id="rotate-field">
+              <label for="rotate"><span data-t>Tilt</span> <span class="pill" id="rotate-read">0&deg;</span></label>
+              <input type="range" id="rotate" min="-45" max="45" step="1" value="0">
+            </div>
+          </div>
+        </section>
+
+        <section class="k-section side-panel" id="panel-motion" hidden>
+          <p class="hint" id="motion-none" data-t>Choose a layer in the list to set these.</p>
+          <div class="k-field panel-row" id="motion-fields" hidden>
+            <label for="anim-in" data-t>How it arrives</label>
+            <select id="anim-in"></select>
+            <label class="k-label spaced" for="anim-out" data-t>How it leaves</label>
+            <select id="anim-out"></select>
+            <div id="slide-field" hidden>
+              <label class="k-label spaced" for="slide-from" data-t>Which side it slides from</label>
+              <select id="slide-from"></select>
+            </div>
+          </div>
+        </section>
+
+        <section class="k-section side-panel" id="panel-save" hidden>
+          <div class="k-field panel-row">
+            <label for="format" data-t>Save it as</label>
+            <select id="format"></select>
+            <p class="hint" data-t>The picture is redrawn either way, so this only chooses the container. The sound underneath is copied across untouched.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="k-export export-tight">
+        <p class="k-note export-note" data-t>The preview shows where things land and when they come and go. ffmpeg makes the finished video, so its edges and compression are its own.</p>
+        <button type="button" id="go" class="btn btn-primary btn-wide" data-t>Make the video</button>
+
+        <p class="k-error" id="error"></p>
+
+        <!-- Making it, done and failed: the kit's run part, right under the button. -->
+        <div id="run"></div>
+
+        <div class="k-export-after">
+          <button type="button" id="clear" class="linky linky-plain k-again" data-t>Start again</button>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+
+</div>
+
+<!-- The family footer, filled in by app.js. -->
+<footer></footer>
+
+<!-- plan.js first. It holds every piece of geometry and timing this window
+     needs, and app.js is written to have none of its own: the app this grew
+     out of kept a second copy in the renderer and the two disagreed, so the
+     preview lied about the export. One copy, loaded here, used by both. -->
+<script src="../plan.js"></script>
+<script src="strings.js"></script>
+<script src="kit/kit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

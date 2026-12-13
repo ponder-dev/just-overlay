@@ -1,0 +1,1320 @@
+{
+  "(the number is the one messages use)": {
+    "where": [
+      "src/renderer/index.html:51"
+    ],
+    "context": [
+      "<h3><span data-t>Layers, top one first</span> <span class=\"hint\" data-t>(the number is the one messages use)</span></h3>"
+    ]
+  },
+  "{count} layers removed so far; Undo brings them back one at a time, the last first.": {
+    "where": [
+      "src/renderer/app.js:549"
+    ],
+    "context": [
+      "+ (n > 1 ? ' ' + t('{count} layers removed so far; Undo brings them back one at a time, the last first.', { count: n }) : ''));"
+    ]
+  },
+  "{from} to {until}": {
+    "where": [
+      "src/renderer/app.js:658",
+      "src/renderer/app.js:807"
+    ],
+    "context": [
+      "when.textContent = t('{from} to {until}', { from: clock(w.start), until: clock(w.end) });",
+      "el('window-read').textContent = t('{from} to {until}', { from: clock(w.start), until: clock(w.end) });"
+    ]
+  },
+  "{name} could not be opened as a video. It may be empty, cut short or not really a video. Try playing it somewhere else; if it will not play there either, get a fresh copy.": {
+    "where": [
+      "src/main.cjs:181"
+    ],
+    "context": [
+      ": words.t('{name} could not be opened as a video. It may be empty, cut short or not really a video. Try playing it somewhere else; if it will not play there either, get a fresh copy.', { name }));"
+    ]
+  },
+  "{name} could not be read as a picture or a clip. It may be damaged, or not really a picture. Check it opens somewhere else, or leave it out.": {
+    "where": [
+      "src/main.cjs:180"
+    ],
+    "context": [
+      "? words.t('{name} could not be read as a picture or a clip. It may be damaged, or not really a picture. Check it opens somewhere else, or leave it out.', { name })"
+    ]
+  },
+  "{name} has no length that could be measured, so nothing can be laid on it. Choose another video.": {
+    "where": [
+      "src/renderer/app.js:1153"
+    ],
+    "context": [
+      "if (!(total() > 0)) return t('{name} has no length that could be measured, so nothing can be laid on it. Choose another video.', { name });"
+    ]
+  },
+  "{name} has sound but no picture, so there is nothing to lay things on. Choose a video.": {
+    "where": [
+      "src/renderer/app.js:1151"
+    ],
+    "context": [
+      "if (m.hasVideo === false) return t('{name} has sound but no picture, so there is nothing to lay things on. Choose a video.', { name });"
+    ]
+  },
+  "{name} is a picture, not a video. Choose a video; pictures go on top of it afterwards.": {
+    "where": [
+      "src/renderer/app.js:1152"
+    ],
+    "context": [
+      "if (m.still) return t('{name} is a picture, not a video. Choose a video; pictures go on top of it afterwards.', { name });"
+    ]
+  },
+  "{name} is a picture. Just Overlay lays things on top of a video, so choose a video here; pictures go on top of it afterwards.": {
+    "where": [
+      "src/renderer/app.js:1119"
+    ],
+    "context": [
+      "return t('{name} is a picture. Just Overlay lays things on top of a video, so choose a video here; pictures go on top of it afterwards.', { name: file.name });"
+    ]
+  },
+  "{name} is a sound file with a picture attached, not a video, so there is nothing to put anything on over time. The file underneath has to be a video.": {
+    "where": [
+      "src/engine.cjs:623"
+    ],
+    "context": [
+      "throw Object.assign(new Error(say().t('{name} is a sound file with a picture attached, not a video, so there is nothing to put anything on over time. The file underneath has to be a video.', { name })), { code: 'not-a-vi"
+    ]
+  },
+  "{name} is a sound file, not a video. Choose a video to lay things on.": {
+    "where": [
+      "src/renderer/app.js:1121"
+    ],
+    "context": [
+      "if (file.kind === 'sound') return t('{name} is a sound file, not a video. Choose a video to lay things on.', { name: file.name });"
+    ]
+  },
+  "{name} is a sound file; only pictures and clips go on top.": {
+    "where": [
+      "src/renderer/app.js:1326"
+    ],
+    "context": [
+      "if (f.kind === 'sound') return t('{name} is a sound file; only pictures and clips go on top.', { name: f.name });"
+    ]
+  },
+  "{name} is a still picture, not a video, so there is nothing to put anything on over time. The file underneath has to be a video. A picture goes on top.": {
+    "where": [
+      "src/engine.cjs:626"
+    ],
+    "context": [
+      "throw Object.assign(new Error(say().t('{name} is a still picture, not a video, so there is nothing to put anything on over time. The file underneath has to be a video. A picture goes on top.', { name })), { code: 'not-a-"
+    ]
+  },
+  "{name} is an iPhone picture (HEIC) this window cannot lay on. Export it as a JPG or PNG first.": {
+    "where": [
+      "src/renderer/app.js:1325"
+    ],
+    "context": [
+      "if (f.ext === 'heic' || f.ext === 'heif') return t('{name} is an iPhone picture (HEIC) this window cannot lay on. Export it as a JPG or PNG first.', { name: f.name });"
+    ]
+  },
+  "{name} is not a kind of video Just Overlay opens. It takes MP4, MOV, M4V, MKV, WebM and AVI.": {
+    "where": [
+      "src/renderer/app.js:1122"
+    ],
+    "context": [
+      "return t('{name} is not a kind of video Just Overlay opens. It takes MP4, MOV, M4V, MKV, WebM and AVI.', { name: file.name });"
+    ]
+  },
+  "{name} is not a picture or a clip Just Overlay can lay on a video.": {
+    "where": [
+      "src/renderer/app.js:1327"
+    ],
+    "context": [
+      "return t('{name} is not a picture or a clip Just Overlay can lay on a video.', { name: f.name });"
+    ]
+  },
+  "{name} is not a video: there is no picture in it. The file underneath has to be a video.": {
+    "where": [
+      "src/engine.cjs:629"
+    ],
+    "context": [
+      "throw Object.assign(new Error(say().t('{name} is not a video: there is no picture in it. The file underneath has to be a video.', { name })), { code: 'not-a-video' });"
+    ]
+  },
+  "{w} by {h} at {x}, {y} in a {fw} by {fh} frame": {
+    "where": [
+      "src/renderer/app.js:893"
+    ],
+    "context": [
+      ": t('{w} by {h} at {x}, {y} in a {fw} by {fh} frame', vars);"
+    ]
+  },
+  "{w} wide at {x}, {y} in a {fw} by {fh} frame": {
+    "where": [
+      "src/renderer/app.js:892"
+    ],
+    "context": [
+      "? t('{w} wide at {x}, {y} in a {fw} by {fh} frame', vars)"
+    ]
+  },
+  "{x}, {y} would put the layer off the picture, so it was moved to {nx}, {ny}.": {
+    "where": [
+      "src/renderer/app.js:967"
+    ],
+    "context": [
+      "posNote(fit.changed ? t('{x}, {y} would put the layer off the picture, so it was moved to {nx}, {ny}.', { x: nx, y: ny, nx: Math.round(layer.x * 100), ny: Math.round(layer.y * 100) }) : '');"
+    ]
+  },
+  "A drawn shape cannot move or fade by itself, so one that does is emitted as many still copies, each shown for its own slice of time, and past this many the export spends longer being set up than being made.": {
+    "where": [
+      "src/plan.js:969"
+    ],
+    "context": [
+      "planWords.t('A drawn shape cannot move or fade by itself, so one that does is emitted as many still copies, each shown for its own slice of time, and past this many the export spends longer being set up than being made.'"
+    ]
+  },
+  "A folder of videos": {
+    "where": [
+      "src/main.cjs:410"
+    ],
+    "context": [
+      "title: words.t('A folder of videos'),"
+    ]
+  },
+  "A picture": {
+    "where": [
+      "src/renderer/app.js:610",
+      "src/renderer/index.html:108"
+    ],
+    "context": [
+      "const kindLabels = () => ({ image: t('A picture'), video: t('A video'), shape: t('A solid shape') });",
+      "<button type=\"button\" id=\"add-image\" class=\"btn btn-ghost btn-tight\"><i data-icon=\"photo\"></i><span data-t>A picture</span></button>"
+    ]
+  },
+  "A picture to lay on top": {
+    "where": [
+      "src/main.cjs:466"
+    ],
+    "context": [
+      "title: video ? words.t('A video to lay on top') : words.t('A picture to lay on top'),"
+    ]
+  },
+  "A shape": {
+    "where": [
+      "src/renderer/index.html:110"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"add-shape\" class=\"btn btn-ghost btn-tight\"><i data-icon=\"shape\"></i><span data-t>A shape</span></button>"
+    ]
+  },
+  "A solid shape": {
+    "where": [
+      "src/renderer/app.js:610"
+    ],
+    "context": [
+      "const kindLabels = () => ({ image: t('A picture'), video: t('A video'), shape: t('A solid shape') });"
+    ]
+  },
+  "A solid shape, outline {color}": {
+    "where": [
+      "src/renderer/app.js:619"
+    ],
+    "context": [
+      "return layer.outline ? t('A solid shape, outline {color}', { color }) : t('A solid shape, solid {color}', { color });"
+    ]
+  },
+  "A solid shape, solid {color}": {
+    "where": [
+      "src/renderer/app.js:619"
+    ],
+    "context": [
+      "return layer.outline ? t('A solid shape, outline {color}', { color }) : t('A solid shape, solid {color}', { color });"
+    ]
+  },
+  "A video": {
+    "where": [
+      "src/renderer/app.js:610",
+      "src/renderer/index.html:109"
+    ],
+    "context": [
+      "const kindLabels = () => ({ image: t('A picture'), video: t('A video'), shape: t('A solid shape') });",
+      "<button type=\"button\" id=\"add-video\" class=\"btn btn-ghost btn-tight\"><i data-icon=\"video\"></i><span data-t>A video</span></button>"
+    ]
+  },
+  "A video is still being made.": {
+    "where": [
+      "src/main.cjs:585"
+    ],
+    "context": [
+      "message: words.t('A video is still being made.'),"
+    ]
+  },
+  "A video to lay on top": {
+    "where": [
+      "src/main.cjs:466"
+    ],
+    "context": [
+      "title: video ? words.t('A video to lay on top') : words.t('A picture to lay on top'),"
+    ]
+  },
+  "Across": {
+    "where": [
+      "src/renderer/index.html:78"
+    ],
+    "context": [
+      "<label class=\"detail-label\" for=\"pos-x\"><span data-t>Across</span> <input type=\"number\" id=\"pos-x\" class=\"pos-box\" step=\"1\"></label>"
+    ]
+  },
+  "Add on top": {
+    "where": [
+      "src/renderer/app.js:820"
+    ],
+    "context": [
+      "const SIDE_TABS = [['add', t('Add on top')], ['look', t('Look')], ['motion', t('Motion')], ['save', t('Save')]];"
+    ]
+  },
+  "black": {
+    "where": [
+      "src/renderer/app.js:613"
+    ],
+    "context": [
+      "const colorName = (c) => ({ white: t('white'), black: t('black'), red: t('red'), yellow: t('yellow'), green: t('green'), blue: t('blue') })[c] || String(c);"
+    ]
+  },
+  "blue": {
+    "where": [
+      "src/renderer/app.js:613"
+    ],
+    "context": [
+      "const colorName = (c) => ({ white: t('white'), black: t('black'), red: t('red'), yellow: t('yellow'), green: t('green'), blue: t('blue') })[c] || String(c);"
+    ]
+  },
+  "Bring forward": {
+    "where": [
+      "src/renderer/index.html:53"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"layer-up\" class=\"btn btn-ghost btn-tight\" data-t>Bring forward</button>"
+    ]
+  },
+  "Brought back layer {n}. Undo again brings back {what}.": {
+    "where": [
+      "src/renderer/app.js:568"
+    ],
+    "context": [
+      "showUndo(t('Brought back layer {n}. Undo again brings back {what}.', { n: at + 1, what: removedStack[removedStack.length - 1].label }));"
+    ]
+  },
+  "Change the video underneath": {
+    "where": [
+      "src/renderer/index.html:113"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"replace-base\" class=\"linky\" data-t>Change the video underneath</button>"
+    ]
+  },
+  "Choose a layer in the list to set these.": {
+    "where": [
+      "src/renderer/index.html:117",
+      "src/renderer/index.html:138"
+    ],
+    "context": [
+      "<p class=\"hint\" id=\"look-none\" data-t>Choose a layer in the list to set these.</p>",
+      "<p class=\"hint\" id=\"motion-none\" data-t>Choose a layer in the list to set these.</p>"
+    ]
+  },
+  "Could not tell where that file is. Try \"Choose a video\" instead.": {
+    "where": [
+      "src/renderer/app.js:1343"
+    ],
+    "context": [
+      "if (!paths.length) return complain(t('Could not tell where that file is. Try \"Choose a video\" instead.'));"
+    ]
+  },
+  "Down": {
+    "where": [
+      "src/renderer/index.html:79"
+    ],
+    "context": [
+      "<label class=\"detail-label\" for=\"pos-y\"><span data-t>Down</span> <input type=\"number\" id=\"pos-y\" class=\"pos-box\" step=\"1\"></label>"
+    ]
+  },
+  "Drag a layer to move it, and its corners to resize it. It lines up with the middle, the thirds, the edges and the other layers as it passes them. By keyboard: choose a layer in the list with the arrow keys, then hold Alt and press an arrow to move it, or press [ and ] to make it smaller or bigger. The boxes under \"Where it sits\" do the same.": {
+    "where": [
+      "src/renderer/index.html:64"
+    ],
+    "context": [
+      "<p class=\"hint\" data-t>Drag a layer to move it, and its corners to resize it. It lines up with the middle, the thirds, the edges and the other layers as it passes them. By keyboard: choose a layer in the list with the ar"
+    ]
+  },
+  "Drop a video or a folder to start": {
+    "where": [
+      "src/renderer/app.js:1332"
+    ],
+    "context": [
+      "? t('Drop a video or a folder to start')"
+    ]
+  },
+  "Drop pictures, clips or a folder to lay on top. A video dropped here becomes a layer.": {
+    "where": [
+      "src/renderer/app.js:1333"
+    ],
+    "context": [
+      ": t('Drop pictures, clips or a folder to lay on top. A video dropped here becomes a layer.')),"
+    ]
+  },
+  "End here": {
+    "where": [
+      "src/renderer/index.html:89"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"until-here\" class=\"btn btn-ghost btn-tight\" data-t>End here</button>"
+    ]
+  },
+  "From above": {
+    "where": [
+      "src/renderer/app.js:612"
+    ],
+    "context": [
+      "const slideLabels = () => ({ below: t('From below'), above: t('From above'), left: t('From the left'), right: t('From the right') });"
+    ]
+  },
+  "From below": {
+    "where": [
+      "src/renderer/app.js:612"
+    ],
+    "context": [
+      "const slideLabels = () => ({ below: t('From below'), above: t('From above'), left: t('From the left'), right: t('From the right') });"
+    ]
+  },
+  "From the left": {
+    "where": [
+      "src/renderer/app.js:612"
+    ],
+    "context": [
+      "const slideLabels = () => ({ below: t('From below'), above: t('From above'), left: t('From the left'), right: t('From the right') });"
+    ]
+  },
+  "From the right": {
+    "where": [
+      "src/renderer/app.js:612"
+    ],
+    "context": [
+      "const slideLabels = () => ({ below: t('From below'), above: t('From above'), left: t('From the left'), right: t('From the right') });"
+    ]
+  },
+  "Give fewer shapes a fade or a slide, shorten the shapes that travel, use fewer shapes, or lay a picture on instead: a picture really can move.": {
+    "where": [
+      "src/plan.js:962"
+    ],
+    "context": [
+      "if (fading && moving) fix = planWords.t('Give fewer shapes a fade or a slide, shorten the shapes that travel, use fewer shapes, or lay a picture on instead: a picture really can move.');"
+    ]
+  },
+  "Give fewer shapes a fade or a slide, use fewer shapes, or lay a picture on instead: a picture really can move.": {
+    "where": [
+      "src/plan.js:963"
+    ],
+    "context": [
+      "else if (fading) fix = planWords.t('Give fewer shapes a fade or a slide, use fewer shapes, or lay a picture on instead: a picture really can move.');"
+    ]
+  },
+  "green": {
+    "where": [
+      "src/renderer/app.js:613"
+    ],
+    "context": [
+      "const colorName = (c) => ({ white: t('white'), black: t('black'), red: t('red'), yellow: t('yellow'), green: t('green'), blue: t('blue') })[c] || String(c);"
+    ]
+  },
+  "How it arrives": {
+    "where": [
+      "src/renderer/index.html:140"
+    ],
+    "context": [
+      "<label for=\"anim-in\" data-t>How it arrives</label>"
+    ]
+  },
+  "How it leaves": {
+    "where": [
+      "src/renderer/index.html:142"
+    ],
+    "context": [
+      "<label class=\"k-label spaced\" for=\"anim-out\" data-t>How it leaves</label>"
+    ]
+  },
+  "How solid it is": {
+    "where": [
+      "src/renderer/index.html:126"
+    ],
+    "context": [
+      "<label for=\"opacity\"><span data-t>How solid it is</span> <span class=\"pill\" id=\"opacity-read\">100%</span></label>"
+    ]
+  },
+  "It did not finish.": {
+    "where": [
+      "src/renderer/app.js:1432"
+    ],
+    "context": [
+      "const said = answer && answer.error ? answer.error : t('It did not finish.');"
+    ]
+  },
+  "Just appear": {
+    "where": [
+      "src/renderer/app.js:611"
+    ],
+    "context": [
+      "const animLabels = () => ({ none: t('Just appear'), fade: t('Fade'), slide: t('Slide') });"
+    ]
+  },
+  "Layer {n} arrives with a \"{name}\", which is not one of these, so it will just appear.": {
+    "where": [
+      "src/plan.js:1387"
+    ],
+    "context": [
+      "? planWords.t('Layer {n} arrives with a \"{name}\", which is not one of these, so it will just appear.', vars)"
+    ]
+  },
+  "Layer {n} goes away at {end}s, which is before or exactly when it appears, so it would never be seen.": {
+    "where": [
+      "src/plan.js:1408"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} goes away at {end}s, which is before or exactly when it appears, so it would never be seen.', { n, end: end.toFixed(2) }),"
+    ]
+  },
+  "Layer {n} has no file behind it": {
+    "where": [
+      "src/engine.cjs:273"
+    ],
+    "context": [
+      "if (src < 0) throw new Error(say().t('Layer {n} has no file behind it', { n: i + 1 }));"
+    ]
+  },
+  "Layer {n} has no file behind it.": {
+    "where": [
+      "src/plan.js:1272"
+    ],
+    "context": [
+      "problems.push({ level: 'error', message: planWords.t('Layer {n} has no file behind it.', { n }) });"
+    ]
+  },
+  "Layer {n} has no number saying how far across it goes.": {
+    "where": [
+      "src/plan.js:1276"
+    ],
+    "context": [
+      "['x', planWords.t('Layer {n} has no number saying how far across it goes.', { n })],"
+    ]
+  },
+  "Layer {n} has no number saying how far down it goes.": {
+    "where": [
+      "src/plan.js:1277"
+    ],
+    "context": [
+      "['y', planWords.t('Layer {n} has no number saying how far down it goes.', { n })],"
+    ]
+  },
+  "Layer {n} has no number saying how far wide it goes.": {
+    "where": [
+      "src/plan.js:1278"
+    ],
+    "context": [
+      "['w', planWords.t('Layer {n} has no number saying how far wide it goes.', { n })],"
+    ]
+  },
+  "Layer {n} has no width, so there would be nothing to see.": {
+    "where": [
+      "src/plan.js:1297"
+    ],
+    "context": [
+      "problems.push({ level: 'error', message: planWords.t('Layer {n} has no width, so there would be nothing to see.', { n }) });"
+    ]
+  },
+  "Layer {n} has sound in it, which is left out: only the video underneath is heard.": {
+    "where": [
+      "src/plan.js:1449"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} has sound in it, which is left out: only the video underneath is heard.', { n }),"
+    ]
+  },
+  "Layer {n} is {size} tall. Sizes are fractions of the frame, so 1 is the full frame and {max} is the most.": {
+    "where": [
+      "src/plan.js:1313"
+    ],
+    "context": [
+      ": planWords.t('Layer {n} is {size} tall. Sizes are fractions of the frame, so 1 is the full frame and {max} is the most.', vars),"
+    ]
+  },
+  "Layer {n} is {size} wide. Sizes are fractions of the frame, so 1 is the full frame and {max} is the most.": {
+    "where": [
+      "src/plan.js:1312"
+    ],
+    "context": [
+      "? planWords.t('Layer {n} is {size} wide. Sizes are fractions of the frame, so 1 is the full frame and {max} is the most.', vars)"
+    ]
+  },
+  "Layer {n} is a \"{kind}\", which is not something this can put on a video.": {
+    "where": [
+      "src/plan.js:1267"
+    ],
+    "context": [
+      "problems.push({ level: 'error', message: planWords.t('Layer {n} is a \"{kind}\", which is not something this can put on a video.', { n, kind: layer.kind }) });"
+    ]
+  },
+  "Layer {n} is a {clip}s clip in a {window}s window, so it will run out and disappear early.": {
+    "where": [
+      "src/plan.js:1441"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is a {clip}s clip in a {window}s window, so it will run out and disappear early.', { n, clip: clipDur.toFixed(1), window: window.duration.toFixed(1) }),"
+    ]
+  },
+  "Layer {n} is a shape that moves for {seconds}s, which is drawn as {steps} separate steps, so it will be slower to export and slightly less smooth than a short one.": {
+    "where": [
+      "src/plan.js:1469"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is a shape that moves for {seconds}s, which is drawn as {steps} separate steps, so it will be slower to export and slightly less smooth than a short one.', { n, seconds: window.duration.to"
+    ]
+  },
+  "Layer {n} is a shape that takes {longest}s to arrive or leave, and a drawn shape does that in at most {max} steps, so it will show as steps rather than a smooth ramp. Shorten it to {short}s or less, or lay a picture on instead.": {
+    "where": [
+      "src/plan.js:1460"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is a shape that takes {longest}s to arrive or leave, and a drawn shape does that in at most {max} steps, so it will show as steps rather than a smooth ramp. Shorten it to {short}s or less,"
+    ]
+  },
+  "Layer {n} is a shape with a tilt, and a shape cannot be tilted: the filter that draws one takes a rectangle and nothing else. Take the tilt off, or lay a picture on instead.": {
+    "where": [
+      "src/plan.js:1335"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is a shape with a tilt, and a shape cannot be tilted: the filter that draws one takes a rectangle and nothing else. Take the tilt off, or lay a picture on instead.', { n }),"
+    ]
+  },
+  "Layer {n} is a shape with no height, so there would be nothing to see.": {
+    "where": [
+      "src/plan.js:1300"
+    ],
+    "context": [
+      "problems.push({ level: 'error', message: planWords.t('Layer {n} is a shape with no height, so there would be nothing to see.', { n }) });"
+    ]
+  },
+  "Layer {n} is given somewhere to travel to, and only a shape travels that way. A picture or a clip arrives with a slide instead.": {
+    "where": [
+      "src/plan.js:1341"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is given somewhere to travel to, and only a shape travels that way. A picture or a clip arrives with a slide instead.', { n }),"
+    ]
+  },
+  "Layer {n} is meant to be a clip but {name} is a still picture. Lay it on as a picture (--image) instead.": {
+    "where": [
+      "src/plan.js:1354"
+    ],
+    "context": [
+      ": planWords.t('Layer {n} is meant to be a clip but {name} is a still picture. Lay it on as a picture (--image) instead.', { n, name: fileName(layer.path) }) });"
+    ]
+  },
+  "Layer {n} is meant to be a clip but {name} is a still picture. Lay it on with \"A picture\" instead.": {
+    "where": [
+      "src/plan.js:1353"
+    ],
+    "context": [
+      "? planWords.t('Layer {n} is meant to be a clip but {name} is a still picture. Lay it on with \"A picture\" instead.', { n, name: fileName(layer.path) })"
+    ]
+  },
+  "Layer {n} is meant to be a picture but {name} is a video. Lay it on as a clip (--video) instead.": {
+    "where": [
+      "src/plan.js:1349"
+    ],
+    "context": [
+      ": planWords.t('Layer {n} is meant to be a picture but {name} is a video. Lay it on as a clip (--video) instead.', { n, name: fileName(layer.path) }) });"
+    ]
+  },
+  "Layer {n} is meant to be a picture but {name} is a video. Lay it on with \"A video\" instead.": {
+    "where": [
+      "src/plan.js:1348"
+    ],
+    "context": [
+      "? planWords.t('Layer {n} is meant to be a picture but {name} is a video. Lay it on with \"A video\" instead.', { n, name: fileName(layer.path) })"
+    ]
+  },
+  "Layer {n} is on screen for {shown}s but asks to spend {asked}s arriving and leaving, so both will be shortened.": {
+    "where": [
+      "src/plan.js:1431"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is on screen for {shown}s but asks to spend {asked}s arriving and leaving, so both will be shortened.', { n, shown: window.duration.toFixed(2), asked: (wantedIn + wantedOut).toFixed(2) }),"
+    ]
+  },
+  "Layer {n} is placed {at} across. Positions are fractions of the frame, from {min} to {max}: 0 is the top left, 1 the bottom right, and a layer may hang off the edge as far as {min}.": {
+    "where": [
+      "src/plan.js:1291"
+    ],
+    "context": [
+      "? planWords.t('Layer {n} is placed {at} across. Positions are fractions of the frame, from {min} to {max}: 0 is the top left, 1 the bottom right, and a layer may hang off the edge as far as {min}.', vars)"
+    ]
+  },
+  "Layer {n} is placed {at} down. Positions are fractions of the frame, from {min} to {max}: 0 is the top left, 1 the bottom right, and a layer may hang off the edge as far as {min}.": {
+    "where": [
+      "src/plan.js:1292"
+    ],
+    "context": [
+      ": planWords.t('Layer {n} is placed {at} down. Positions are fractions of the frame, from {min} to {max}: 0 is the top left, 1 the bottom right, and a layer may hang off the edge as far as {min}.', vars),"
+    ]
+  },
+  "Layer {n} is placed so that only {share}% of it is inside the frame. Positions are its top left corner, so 1 is the far edge and the layer hangs off it.": {
+    "where": [
+      "src/plan.js:1376"
+    ],
+    "context": [
+      ": planWords.t('Layer {n} is placed so that only {share}% of it is inside the frame. Positions are its top left corner, so 1 is the far edge and the layer hangs off it.', vars),"
+    ]
+  },
+  "Layer {n} is placed so that only under 1% of it is inside the frame. Positions are its top left corner, so 1 is the far edge and the layer hangs off it.": {
+    "where": [
+      "src/plan.js:1375"
+    ],
+    "context": [
+      "? planWords.t('Layer {n} is placed so that only under 1% of it is inside the frame. Positions are its top left corner, so 1 is the far edge and the layer hangs off it.', vars)"
+    ]
+  },
+  "Layer {n} is set to {opacity} opacity, outside the 0 to 1 it runs on, so it will be pulled back to the nearest end.": {
+    "where": [
+      "src/plan.js:1322"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is set to {opacity} opacity, outside the 0 to 1 it runs on, so it will be pulled back to the nearest end.', { n, opacity }),"
+    ]
+  },
+  "Layer {n} is set to appear at {start}s, after the video has already finished ({total}s), so it would never be seen.": {
+    "where": [
+      "src/plan.js:1414"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is set to appear at {start}s, after the video has already finished ({total}s), so it would never be seen.', { n, start: start.toFixed(1), total: total.toFixed(1) }),"
+    ]
+  },
+  "Layer {n} is set to appear before the video starts, so it will be there from the beginning.": {
+    "where": [
+      "src/plan.js:1403"
+    ],
+    "context": [
+      "problems.push({ level: 'warning', message: planWords.t('Layer {n} is set to appear before the video starts, so it will be there from the beginning.', { n }) });"
+    ]
+  },
+  "Layer {n} is set to stay until {end}s but the video is only {total}s long, so it will go away with the picture.": {
+    "where": [
+      "src/plan.js:1419"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is set to stay until {end}s but the video is only {total}s long, so it will go away with the picture.', { n, end: end.toFixed(1), total: total.toFixed(1) }),"
+    ]
+  },
+  "Layer {n} is the color \"{color}\", which is not one this knows. Use a name like red or darkgreen, or a hex value like #ff8800.": {
+    "where": [
+      "src/plan.js:1329"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} is the color \"{color}\", which is not one this knows. Use a name like red or darkgreen, or a hex value like #ff8800.', { n, color: layer.color }),"
+    ]
+  },
+  "Layer {n} leaves with a \"{name}\", which is not one of these, so it will just appear.": {
+    "where": [
+      "src/plan.js:1388"
+    ],
+    "context": [
+      ": planWords.t('Layer {n} leaves with a \"{name}\", which is not one of these, so it will just appear.', vars),"
+    ]
+  },
+  "Layer {n} sits entirely outside the frame, so it will not appear in the finished video.": {
+    "where": [
+      "src/plan.js:1364"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} sits entirely outside the frame, so it will not appear in the finished video.', { n }),"
+    ]
+  },
+  "Layer {n} slides from \"{from}\", which is not a direction, so it will come from below.": {
+    "where": [
+      "src/plan.js:1395"
+    ],
+    "context": [
+      "message: planWords.t('Layer {n} slides from \"{from}\", which is not a direction, so it will come from below.', { n, from: layer.slideFrom }),"
+    ]
+  },
+  "layer {n}, {what}": {
+    "where": [
+      "src/renderer/app.js:546"
+    ],
+    "context": [
+      "removedStack.push({ layer, measure, index: i, label: t('layer {n}, {what}', { n: i + 1, what: describe(layer) }) });"
+    ]
+  },
+  "Layer {n}: {what}": {
+    "where": [
+      "src/renderer/app.js:843"
+    ],
+    "context": [
+      "el('layer-name').textContent = t('Layer {n}: {what}', { n: picked + 1, what: describe(layer) });"
+    ]
+  },
+  "Layer {n}: {what}, {from} to {until}": {
+    "where": [
+      "src/renderer/app.js:644"
+    ],
+    "context": [
+      "row.setAttribute('aria-label', t('Layer {n}: {what}, {from} to {until}', { n: i + 1, what: describe(layer), from: clock(w.start), until: clock(w.end) }));"
+    ]
+  },
+  "Layers, top one first": {
+    "where": [
+      "src/renderer/index.html:51",
+      "src/renderer/index.html:59"
+    ],
+    "context": [
+      "<h3><span data-t>Layers, top one first</span> <span class=\"hint\" data-t>(the number is the one messages use)</span></h3>",
+      "<ul class=\"k-list layer-list\" id=\"layer-list\" role=\"listbox\" aria-label=\"Layers, top one first\" data-t-aria-label=\"Layers, top one first\"></ul>"
+    ]
+  },
+  "Laying it on": {
+    "where": [
+      "src/engine.cjs:780"
+    ],
+    "context": [
+      "onProgress: (v) => onProgress({ stage: say().t('Laying it on'), progress: v }),"
+    ]
+  },
+  "Look": {
+    "where": [
+      "src/renderer/app.js:820"
+    ],
+    "context": [
+      "const SIDE_TABS = [['add', t('Add on top')], ['look', t('Look')], ['motion', t('Motion')], ['save', t('Save')]];"
+    ]
+  },
+  "Make the video": {
+    "where": [
+      "src/renderer/index.html:162"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"go\" class=\"btn btn-primary btn-wide\" data-t>Make the video</button>"
+    ]
+  },
+  "Motion": {
+    "where": [
+      "src/renderer/app.js:820"
+    ],
+    "context": [
+      "const SIDE_TABS = [['add', t('Add on top')], ['look', t('Look')], ['motion', t('Motion')], ['save', t('Save')]];"
+    ]
+  },
+  "MP4, MOV, M4V, MKV, WebM or AVI. A folder opens the first video in it. Then lay pictures, clips or shapes on top.": {
+    "where": [
+      "src/renderer/app.js:1060"
+    ],
+    "context": [
+      "takes: t('MP4, MOV, M4V, MKV, WebM or AVI. A folder opens the first video in it. Then lay pictures, clips or shapes on top.'),"
+    ]
+  },
+  "No place was chosen to save the video. Press Make the video and pick one.": {
+    "where": [
+      "src/main.cjs:523"
+    ],
+    "context": [
+      "throw new Error(words.t('No place was chosen to save the video. Press Make the video and pick one.'));"
+    ]
+  },
+  "Nothing can be saved in {folder}: {reason}. Choose another folder.": {
+    "where": [
+      "src/engine.cjs:768"
+    ],
+    "context": [
+      "throw new Error(say().t('Nothing can be saved in {folder}: {reason}. Choose another folder.', vars));"
+    ]
+  },
+  "Nothing can be saved in {folder}: it is read only. Choose another folder.": {
+    "where": [
+      "src/engine.cjs:766"
+    ],
+    "context": [
+      "if (err.code === 'EROFS') throw new Error(say().t('Nothing can be saved in {folder}: it is read only. Choose another folder.', vars));"
+    ]
+  },
+  "Nothing can be saved in {folder}: you do not have permission to write there. Choose another folder.": {
+    "where": [
+      "src/engine.cjs:767"
+    ],
+    "context": [
+      "if (err.code === 'EACCES' || err.code === 'EPERM') throw new Error(say().t('Nothing can be saved in {folder}: you do not have permission to write there. Choose another folder.', vars));"
+    ]
+  },
+  "Nothing on top of it yet. Add a picture, a clip or a shape.": {
+    "where": [
+      "src/renderer/app.js:683"
+    ],
+    "context": [
+      ": t('Nothing on top of it yet. Add a picture, a clip or a shape.');"
+    ]
+  },
+  "Nothing was made, and no half-finished file was left behind.": {
+    "where": [
+      "src/renderer/app.js:1430"
+    ],
+    "context": [
+      "return run.done({ title: t('Stopped.'), detail: t('Nothing was made, and no half-finished file was left behind.'), reveal: false });"
+    ]
+  },
+  "One other file was not a video and was left alone.|{n} other files were not a video and were left alone.": {
+    "where": [
+      "src/renderer/app.js:1142"
+    ],
+    "context": [
+      "others ? tn(others, 'One other file was not a video and was left alone.', '{n} other files were not a video and were left alone.') : '',"
+    ]
+  },
+  "Opened {name}, the first of {count} videos. Just Overlay puts things on one video at a time.": {
+    "where": [
+      "src/renderer/app.js:1140"
+    ],
+    "context": [
+      "? t('Opened {name}, the first of {count} videos. Just Overlay puts things on one video at a time.', { name: first.name, count: videos.length })"
+    ]
+  },
+  "Or drop pictures, clips or a folder of them on the window. A video dropped here becomes a layer on top.": {
+    "where": [
+      "src/renderer/index.html:112"
+    ],
+    "context": [
+      "<p class=\"hint\" data-t>Or drop pictures, clips or a folder of them on the window. A video dropped here becomes a layer on top.</p>"
+    ]
+  },
+  "Outline only": {
+    "where": [
+      "src/renderer/index.html:122"
+    ],
+    "context": [
+      "<label class=\"k-check\"><input type=\"checkbox\" id=\"outline\"> <span data-t>Outline only</span></label>"
+    ]
+  },
+  "Pictures": {
+    "where": [
+      "src/main.cjs:471"
+    ],
+    "context": [
+      ": [{ name: words.t('Pictures'), extensions: IMAGE_EXTENSIONS }],"
+    ]
+  },
+  "Press again to drop the layer|Press again to drop the {n} layers": {
+    "where": [
+      "src/renderer/app.js:1304"
+    ],
+    "context": [
+      "el('clear').textContent = tn(n, 'Press again to drop the layer', 'Press again to drop the {n} layers');"
+    ]
+  },
+  "Put things on top of a video.": {
+    "where": [
+      "src/renderer/app.js:1056"
+    ],
+    "context": [
+      "line: t('Put things on top of a video.'),"
+    ]
+  },
+  "Reading what you added...": {
+    "where": [
+      "src/renderer/app.js:680"
+    ],
+    "context": [
+      "? t('Reading what you added...')"
+    ]
+  },
+  "red": {
+    "where": [
+      "src/renderer/app.js:613"
+    ],
+    "context": [
+      "const colorName = (c) => ({ white: t('white'), black: t('black'), red: t('red'), yellow: t('yellow'), green: t('green'), blue: t('blue') })[c] || String(c);"
+    ]
+  },
+  "Remove this layer": {
+    "where": [
+      "src/renderer/index.html:73"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"layer-remove\" class=\"btn btn-ghost btn-tight remove-layer\"><i data-icon=\"trash\"></i><span data-t>Remove this layer</span></button>"
+    ]
+  },
+  "Removed layer {n}, {what}.": {
+    "where": [
+      "src/renderer/app.js:548"
+    ],
+    "context": [
+      "showUndo(t('Removed layer {n}, {what}.', { n: i + 1, what: describe(layer) })"
+    ]
+  },
+  "Save it as": {
+    "where": [
+      "src/renderer/index.html:153"
+    ],
+    "context": [
+      "<label for=\"format\" data-t>Save it as</label>"
+    ]
+  },
+  "Send back": {
+    "where": [
+      "src/renderer/index.html:54"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"layer-down\" class=\"btn btn-ghost btn-tight\" data-t>Send back</button>"
+    ]
+  },
+  "Shorten the shapes that travel, use fewer shapes, or lay a picture on instead: a picture really can move.": {
+    "where": [
+      "src/plan.js:964"
+    ],
+    "context": [
+      "else if (moving) fix = planWords.t('Shorten the shapes that travel, use fewer shapes, or lay a picture on instead: a picture really can move.');"
+    ]
+  },
+  "Something": {
+    "where": [
+      "src/renderer/app.js:608"
+    ],
+    "context": [
+      "const KIND_LABEL = (layer) => kindLabels()[layer.kind] || t('Something');"
+    ]
+  },
+  "Something is already being made": {
+    "where": [
+      "src/main.cjs:519"
+    ],
+    "context": [
+      "if (running) return { ok: false, refused: true, error: words.t('Something is already being made') };"
+    ]
+  },
+  "Start here": {
+    "where": [
+      "src/renderer/index.html:88"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"from-here\" class=\"btn btn-ghost btn-tight\" data-t>Start here</button>"
+    ]
+  },
+  "That could not be found.": {
+    "where": [
+      "src/renderer/app.js:1132",
+      "src/renderer/app.js:1203",
+      "src/renderer/app.js:1351"
+    ],
+    "context": [
+      ": t('That could not be found.'));",
+      "return complain(found.files.length ? baseRefusal(found.files[0]) : t('That could not be found.'));",
+      ": t('That could not be found.'));"
+    ]
+  },
+  "That is one of the files this is reading. Just Overlay never writes over your video or anything you put on it, so pick another name.": {
+    "where": [
+      "src/main.cjs:533"
+    ],
+    "context": [
+      "throw new Error(words.t('That is one of the files this is reading. Just Overlay never writes over your video or anything you put on it, so pick another name.'));"
+    ]
+  },
+  "The cost is {fading} that fade or slide ({fadingSteps} steps).": {
+    "where": [
+      "src/plan.js:960"
+    ],
+    "context": [
+      "else if (fading) cost = planWords.t('The cost is {fading} that fade or slide ({fadingSteps} steps).', vars);"
+    ]
+  },
+  "The cost is {moving} that travel ({movingSteps} steps) and {fading} that fade or slide ({fadingSteps} steps).": {
+    "where": [
+      "src/plan.js:958"
+    ],
+    "context": [
+      "if (moving && fading) cost = planWords.t('The cost is {moving} that travel ({movingSteps} steps) and {fading} that fade or slide ({fadingSteps} steps).', vars);"
+    ]
+  },
+  "The cost is {moving} that travel ({movingSteps} steps).": {
+    "where": [
+      "src/plan.js:959"
+    ],
+    "context": [
+      "else if (moving) cost = planWords.t('The cost is {moving} that travel ({movingSteps} steps).', vars);"
+    ]
+  },
+  "The folder {folder} does not exist.": {
+    "where": [
+      "src/engine.cjs:750"
+    ],
+    "context": [
+      "throw new Error(say().t('The folder {folder} does not exist.', { folder: path.dirname(out) }));"
+    ]
+  },
+  "The layer {name} could not be read: {reason}": {
+    "where": [
+      "src/engine.cjs:555"
+    ],
+    "context": [
+      "if (asLayer) throw Object.assign(new Error(reason ? say().t('The layer {name} could not be read: {reason}', vars) : say().t('The layer {name} could not be read.', vars)), about);"
+    ]
+  },
+  "The layer {name} could not be read.": {
+    "where": [
+      "src/engine.cjs:555"
+    ],
+    "context": [
+      "if (asLayer) throw Object.assign(new Error(reason ? say().t('The layer {name} could not be read: {reason}', vars) : say().t('The layer {name} could not be read.', vars)), about);"
+    ]
+  },
+  "The layer {name} has no picture in it that can be read.": {
+    "where": [
+      "src/engine.cjs:645"
+    ],
+    "context": [
+      "throw Object.assign(new Error(say().t('The layer {name} has no picture in it that can be read.', { name: path.basename(ov.path) })), { unreadable: 'layer', file: path.basename(ov.path) });"
+    ]
+  },
+  "The picture is redrawn either way, so this only chooses the container. The sound underneath is copied across untouched.": {
+    "where": [
+      "src/renderer/index.html:155"
+    ],
+    "context": [
+      "<p class=\"hint\" data-t>The picture is redrawn either way, so this only chooses the container. The sound underneath is copied across untouched.</p>"
+    ]
+  },
+  "The preview shows where things land and when they come and go. ffmpeg makes the finished video, so its edges and compression are its own.": {
+    "where": [
+      "src/renderer/index.html:161"
+    ],
+    "context": [
+      "<p class=\"k-note export-note\" data-t>The preview shows where things land and when they come and go. ffmpeg makes the finished video, so its edges and compression are its own.</p>"
+    ]
+  },
+  "The shapes in this would be drawn as {steps} separate steps, and {max} is the most this will build.": {
+    "where": [
+      "src/plan.js:967"
+    ],
+    "context": [
+      "planWords.t('The shapes in this would be drawn as {steps} separate steps, and {max} is the most this will build.', vars),"
+    ]
+  },
+  "The video did not get made, and no half-finished file was left behind. What ffmpeg, the program that makes it, said:": {
+    "where": [
+      "src/renderer/app.js:1437"
+    ],
+    "context": [
+      "return run.failed(t('The video did not get made, and no half-finished file was left behind. What ffmpeg, the program that makes it, said:') + '\\n' + said);"
+    ]
+  },
+  "The video finished but could not be moved to {name} ({reason}). It is at {where}": {
+    "where": [
+      "src/engine.cjs:831"
+    ],
+    "context": [
+      "new Error(say().t('The video finished but could not be moved to {name} ({reason}). It is at {where}', { name: path.basename(out), reason: err.code || err.message, where: tmp })),"
+    ]
+  },
+  "The video has not been measured yet, so there is nowhere to put anything": {
+    "where": [
+      "src/engine.cjs:190"
+    ],
+    "context": [
+      "throw new Error(say().t('The video has not been measured yet, so there is nowhere to put anything'));"
+    ]
+  },
+  "The video to put things on": {
+    "where": [
+      "src/main.cjs:393"
+    ],
+    "context": [
+      "title: words.t('The video to put things on'),"
+    ]
+  },
+  "the video underneath ({name})": {
+    "where": [
+      "src/renderer/app.js:238"
+    ],
+    "context": [
+      "if (baseUnshown) parts.push(t('the video underneath ({name})', { name: baseName(job.video) }));"
+    ]
+  },
+  "The video underneath is now {name}. Your layers are kept.": {
+    "where": [
+      "src/renderer/app.js:1226"
+    ],
+    "context": [
+      "el('open-note').textContent = t('The video underneath is now {name}. Your layers are kept.', { name: videos[0].name });"
+    ]
+  },
+  "The whole video": {
+    "where": [
+      "src/renderer/index.html:90"
+    ],
+    "context": [
+      "<button type=\"button\" id=\"whole\" class=\"btn btn-ghost btn-tight\" data-t>The whole video</button>"
+    ]
+  },
+  "There are no pictures or clips in that folder to lay on the video.": {
+    "where": [
+      "src/renderer/app.js:1350"
+    ],
+    "context": [
+      "? t('There are no pictures or clips in that folder to lay on the video.')"
+    ]
+  },
+  "There are no videos in that folder.": {
+    "where": [
+      "src/renderer/app.js:1131"
+    ],
+    "context": [
+      "? t('There are no videos in that folder.')"
+    ]
+  },
+  "There is already a file with that name, and Just Overlay never writes over one. Pick another name.": {
+    "where": [
+      "src/main.cjs:536"
+    ],
+    "context": [
+      "throw new Error(words.t('There is already a file with that name, and Just Overlay never writes over one. Pick another name.'));"
+    ]
+  },
+  "There is no video to put anything on": {
+    "where": [
+      "src/engine.cjs:176"
+    ],
+    "context": [
+      "if (!videoPath) throw new Error(say().t('There is no video to put anything on'));"
+    ]
+  },
+  "There is no video to put anything on yet": {
+    "where": [
+      "src/main.cjs:526"
+    ],
+    "context": [
+      "if (!sources.length) throw new Error(words.t('There is no video to put anything on yet'));"
+    ]
+  },
+  "There is no video to put anything on yet.": {
+    "where": [
+      "src/plan.js:1254"
+    ],
+    "context": [
+      "problems.push({ level: 'error', message: planWords.t('There is no video to put anything on yet.') });"
+    ]
+  },
+  "There is nothing to put on top of the video": {
+    "where": [
+      "src/engine.cjs:180"
+    ],
+    "context": [
+      "if (!overlays.length) throw new Error(say().t('There is nothing to put on top of the video'));"
+    ]
+  },
+  "There is nothing to put on top of the video yet.": {
+    "where": [
+      "src/plan.js:1257"
+    ],
+    "context": [
+      "problems.push({ level: 'error', message: planWords.t('There is nothing to put on top of the video yet.') });"
+    ]
+  },
+  "This layer": {
+    "where": [
+      "src/renderer/index.html:70"
+    ],
+    "context": [
+      "<p class=\"k-cap\" data-t>This layer</p>"
+    ]
+  },
+  "This window cannot show {list}, so the preview is blank there and Play is off. The finished video is made from the file itself, not from this preview.": {
+    "where": [
+      "src/renderer/app.js:245"
+    ],
+    "context": [
+      "? t('This window cannot show {list}, so the preview is blank there and Play is off. The finished video is made from the file itself, not from this preview.', { list })"
+    ]
+  },
+  "This window cannot show {list}, so the preview is blank there. The finished video is made from the file itself, not from this preview.": {
+    "where": [
+      "src/renderer/app.js:246"
+    ],
+    "context": [
+      ": t('This window cannot show {list}, so the preview is blank there. The finished video is made from the file itself, not from this preview.', { list });"
+    ]
+  },
+  "Tilt": {
+    "where": [
+      "src/renderer/index.html:131"
+    ],
+    "context": [
+      "<label for=\"rotate\"><span data-t>Tilt</span> <span class=\"pill\" id=\"rotate-read\">0&deg;</span></label>"
+    ]
+  },
+  "Use fewer shapes, or lay a picture on instead: a picture really can move.": {
+    "where": [
+      "src/plan.js:965"
+    ],
+    "context": [
+      "else fix = planWords.t('Use fewer shapes, or lay a picture on instead: a picture really can move.');"
+    ]
+  },
+  "When it is on screen": {
+    "where": [
+      "src/renderer/index.html:85"
+    ],
+    "context": [
+      "<label class=\"detail-label\" for=\"window-range\"><span data-t>When it is on screen</span> <span class=\"pill mono\" id=\"window-read\">0:00.0 to 0:00.0</span></label>"
+    ]
+  },
+  "Where it sits": {
+    "where": [
+      "src/renderer/index.html:75"
+    ],
+    "context": [
+      "<div class=\"detail-where\" role=\"group\" aria-label=\"Where it sits\" data-t-aria-label=\"Where it sits\">"
+    ]
+  },
+  "Where it sits, in per cent of the frame": {
+    "where": [
+      "src/renderer/index.html:76"
+    ],
+    "context": [
+      "<p class=\"detail-label\" data-t>Where it sits, in per cent of the frame</p>"
+    ]
+  },
+  "Which side it slides from": {
+    "where": [
+      "src/renderer/index.html:145"
+    ],
+    "context": [
+      "<label class=\"k-label spaced\" for=\"slide-from\" data-t>Which side it slides from</label>"
+    ]
+  },
+  "white": {
+    "where": [
+      "src/renderer/app.js:613"
+    ],
+    "context": [
+      "const colorName = (c) => ({ white: t('white'), black: t('black'), red: t('red'), yellow: t('yellow'), green: t('green'), blue: t('blue') })[c] || String(c);"
+    ]
+  },
+  "Width": {
+    "where": [
+      "src/renderer/index.html:80"
+    ],
+    "context": [
+      "<label class=\"detail-label\" for=\"pos-w\"><span data-t>Width</span> <input type=\"number\" id=\"pos-w\" class=\"pos-box\" step=\"1\"></label>"
+    ]
+  },
+  "yellow": {
+    "where": [
+      "src/renderer/app.js:613"
+    ],
+    "context": [
+      "const colorName = (c) => ({ white: t('white'), black: t('black'), red: t('red'), yellow: t('yellow'), green: t('green'), blue: t('blue') })[c] || String(c);"
+    ]
+  }
+}
