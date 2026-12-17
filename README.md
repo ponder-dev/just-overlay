@@ -349,7 +349,6 @@ ship.
 ```sh
 npm test                 # the decisions, the filter graph, the promise, the CLI
 npm run test:window      # the window boots offscreen and renders
-npm run test:all         # both
 ```
 
 - `plan.test.cjs` covers the decisions: geometry, timing, snapping, the caps.
