@@ -69,10 +69,12 @@ const BRIDGE = [
   'skillText', 'openHowItWorks', 'version', 'folderButton',
   'pickVideo', 'pickFolder', 'gather', 'pickOverlay', 'probe', 'chooseOutput',
   'composite', 'cancelComposite', 'onProgress',
+  // Your turn in a flow (the kit's, kit/turn.cjs): an object of three functions.
+  'turn',
 ];
 // Not functions: the version string, and whether this platform needs a
 // Choose a folder button.
-const NOT_FUNCTIONS = ['version', 'folderButton'];
+const NOT_FUNCTIONS = ['version', 'folderButton', 'turn'];
 
 app.disableHardwareAcceleration();
 app.on('window-all-closed', () => {});
@@ -193,6 +195,120 @@ async function checkMediaScheme() {
   } catch (err) {
     problems.push('media scheme: ' + err.message);
   } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/* --- your turn in a flow (CONTRACT.md section 13) ------------------------ */
+
+/*
+ * The belt opens the window with --belt-turn <handoff.json>. Drives the real
+ * window the way a flow does: a handoff that is not understood leaves the
+ * start screen alone; a good one loads the video as if dropped, lays the
+ * picture the flow saved (where and how big it said) and shows the bar; Make
+ * the video saves into the flow's folder with no Save window and nothing
+ * beside the originals; Done writes the done file with the output; Skip
+ * writes skipped. The bar is held to the window at its sizes.
+ */
+async function checkYourTurn(win, root) {
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const until = async (code, tries = 80) => (await waitFor(win, code, tries));
+  const realSave = dialog.showSaveDialog;
+  let asked = 0;
+  dialog.showSaveDialog = async () => { asked++; return { canceled: true }; };
+  const belt = main.turn();
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(root, 'turn-')));
+  const run = path.join(dir, 'run');
+  const inDir = path.join(dir, 'in');
+  const video = path.join(inDir, 'clip.mp4');
+  const logo = path.join(inDir, 'logo.png');
+  const handoff = (n, extra = {}) => {
+    const work = path.join(run, `turn-${n}`);
+    fs.mkdirSync(work, { recursive: true });
+    const h = { schema: 'ponderdev.turn/1', flow: 'Promo short', step: n, of: 5, tool: 'justoverlay', files: [video], address: null,
+      args: ['--image', logo, '--at', '0.6,0.5', '--size', '0.25'], workDir: work, done: path.join(run, `turn-${n}.done.json`),
+      rest: [{ tool: 'justcaption', mode: 'turn' }, { tool: 'justmp3', mode: 'auto' }], ...extra };
+    const file = path.join(run, `turn-${n}.json`);
+    fs.writeFileSync(file, JSON.stringify(h));
+    return { h, file };
+  };
+  const bar = () => js(`(() => { const b = document.querySelector('.k-turn'); if (!b || b.hidden) return null;
+    return { where: b.querySelector('.k-turn-where').textContent, next: b.querySelector('.k-turn-next').textContent,
+      done: b.querySelector('.k-turn-done').disabled, skip: b.querySelector('.k-turn-skip').disabled, actions: !b.querySelector('.k-turn-actions').hidden,
+      high: Math.round(b.getBoundingClientRect().height) }; })()`);
+  const open = async () => { await win.loadFile(path.join(RENDERER, 'index.html')); await sleep(800); };
+  try {
+    fs.mkdirSync(inDir, { recursive: true });
+    makeVideo(video, 1);
+    makePicture(logo);
+
+    // 1. A handoff that is not understood: the app starts as it always did.
+    const bad = handoff(1, { schema: 'ponderdev.turn/9' });
+    if (belt.take(['app', '--belt-turn', bad.file])) problems.push('turn: a handoff with another schema was taken');
+    if (belt.take(['app', '--belt-turn', path.join(run, 'nothing.json')])) problems.push('turn: a handoff that is not there was taken');
+    if (belt.take(['app', '--belt-turn'])) problems.push('turn: a flag with no file was taken');
+    await open();
+    if (await bar()) problems.push('turn: a handoff that was not understood still showed the bar');
+    if (!(await js(`!document.getElementById('start').hidden && document.getElementById('editor').hidden`))) problems.push('turn: a handoff that was not understood did not leave the start screen');
+    if (belt.outputFor('x.mp4')) problems.push('turn: a handoff that was not understood still offered a folder');
+
+    // 2. A good one: the video is loaded as if dropped, the picture laid, the bar says where this is.
+    const one = handoff(2);
+    if (!belt.take(['app', '--belt-turn', one.file])) problems.push('turn: a good handoff was refused');
+    await open();
+    if (!(await until(`document.querySelectorAll('#layer-list .k-row').length === 1`))) problems.push('turn: the flow\'s picture was not laid on the video');
+    const laid = await js(`({ x: document.getElementById('pos-x').value, y: document.getElementById('pos-y').value, w: document.getElementById('pos-w').value })`);
+    if (laid.x !== '60' || laid.y !== '50' || laid.w !== '25') problems.push('turn: the picture is not where the flow said: ' + JSON.stringify(laid));
+    let b = await bar();
+    if (!b || b.where !== 'Step 2 of 5 in Promo short' || b.next !== 'Next: Just Caption, then 1 more step') problems.push('turn: the bar says ' + JSON.stringify(b));
+    if (b && (!b.done || !b.actions)) problems.push('turn: Done was awake before there was a result: ' + JSON.stringify(b));
+    if (b && b.high > 40) problems.push('turn: the bar is ' + b.high + ' pixels tall, it should be one slim strip');
+    if ((await js(`document.getElementById('start').hidden`)) !== true) problems.push('turn: the start screen was not skipped');
+    // the bar costs the window nothing, at both sizes and at the smallest
+    await fitAndShoot(win, 'fit in a flow');
+    {
+      const least = win.getMinimumSize();
+      win.setMinimumSize(320, 320);
+      try { problems.push(...(await fitCheck(win, [[least[0], least[1]]])).filter((p) => /flow bar/.test(p)).map((p) => `fit in a flow (smallest): ${p}`)); } finally { win.setMinimumSize(...least); }
+      win.setContentSize(main.WINDOW_OPTIONS.width, main.WINDOW_OPTIONS.height);
+      await sleep(300);
+    }
+    // Make the video goes to the flow's folder with no Save window.
+    await js(`document.getElementById('go').click()`);
+    if (!(await until(`/Done\\./.test(document.getElementById('run').textContent)`, 300))) problems.push('turn: the video was not made: ' + await js(`document.getElementById('run').textContent + ' / ' + document.getElementById('error').textContent + ' / go disabled ' + document.getElementById('go').disabled`));
+    if (asked) problems.push('turn: Make the video asked where to save, in a flow it should use the flow\'s folder');
+    const made = fs.readdirSync(one.h.workDir);
+    if (made.length !== 1 || !/\.mp4$/.test(made[0])) problems.push('turn: the flow\'s folder holds ' + JSON.stringify(made));
+    if (fs.readdirSync(inDir).sort().join() !== 'clip.mp4,logo.png') problems.push('turn: something was written beside the originals: ' + fs.readdirSync(inDir).join());
+    b = await bar();
+    if (!b || b.done) problems.push('turn: Done did not wake up after the video was made: ' + JSON.stringify(b));
+    if (fs.existsSync(one.h.done)) problems.push('turn: the done file was written before Done was pressed');
+    await js(`document.querySelector('.k-turn-done').click()`);
+    if (!(await until(`/carries on/.test(document.querySelector('.k-turn-next').textContent)`))) problems.push('turn: the bar did not say the flow carries on');
+    if (!fs.existsSync(one.h.done)) problems.push('turn: Done wrote no done file');
+    else {
+      const o = JSON.parse(fs.readFileSync(one.h.done, 'utf8'));
+      if (o.schema !== 'ponderdev.turn-done/1' || o.status !== 'done' || o.outputs.length !== 1 || o.outputs[0] !== path.join(one.h.workDir, made[0])) problems.push('turn: the done file says ' + JSON.stringify(o));
+    }
+    if (fs.readdirSync(run).some((f) => f.endsWith('.tmp'))) problems.push('turn: a .tmp file was left by the done file');
+    if (belt.active) problems.push('turn: the turn is still open after Done');
+
+    // 3. Skip: no result, nothing carried, and a second handoff takes the window over.
+    const two = handoff(3, { args: [] });
+    if (!belt.take(['app', '--belt-turn', two.file])) problems.push('turn: the second handoff was refused');
+    await open();
+    b = await bar();
+    if (!b || b.where !== 'Step 3 of 5 in Promo short') problems.push('turn: the second bar says ' + JSON.stringify(b));
+    await js(`document.querySelector('.k-turn-skip').click()`);
+    if (!(await until(`/carries on/.test(document.querySelector('.k-turn-next').textContent)`))) problems.push('turn: Skip did not say the flow carries on');
+    const sk = fs.existsSync(two.h.done) ? JSON.parse(fs.readFileSync(two.h.done, 'utf8')) : null;
+    if (!sk || sk.status !== 'skipped' || sk.outputs.length) problems.push('turn: Skip wrote ' + JSON.stringify(sk));
+    if (fs.readdirSync(two.h.workDir).length) problems.push('turn: a skipped step left files in the flow\'s folder');
+  } catch (err) {
+    problems.push('turn: ' + err.message);
+  } finally {
+    dialog.showSaveDialog = realSave;
+    if (!win.isDestroyed()) { await win.loadFile(path.join(RENDERER, 'index.html')); await sleep(500); }
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -1092,6 +1208,7 @@ app.whenReady().then(async () => {
     const licences = document.getElementById('licences');
     return {
       bridgeIsThere: typeof window[${JSON.stringify('justoverlay')}] === 'object' && window[${JSON.stringify('justoverlay')}] !== null,
+      turnBridge: bridge.turn && Object.keys(bridge.turn).sort().join(',') + ':' + Object.values(bridge.turn).every((f) => typeof f === 'function'),
       missing: ${JSON.stringify(BRIDGE)}.filter((k) => !${JSON.stringify(NOT_FUNCTIONS)}.includes(k) && typeof bridge[k] !== 'function'),
       version: bridge.version,
       startVersion: (document.querySelector('.k-start-head .k-version') || {}).textContent || null,
@@ -1121,6 +1238,7 @@ app.whenReady().then(async () => {
 
   if (!checks.bridgeIsThere) problems.push('the preload did not expose window.justoverlay at all');
   if (checks.missing.length) problems.push('the bridge is missing: ' + checks.missing.join(', '));
+  if (checks.turnBridge !== 'answer,current,onTurn:true') problems.push('the bridge\'s turn is not answer, current and onTurn: ' + checks.turnBridge);
   if (checks.extra.length) problems.push('the bridge exposes more than it promised: ' + checks.extra.join(', '));
   if (checks.node !== 'undefined/undefined') problems.push('node leaked into the page: ' + checks.node);
   if (!/^justoverlay-media:\/\//.test(String(checks.mediaUrl))) {
@@ -1166,6 +1284,8 @@ app.whenReady().then(async () => {
   await checkStart(win);
   const footage = fs.mkdtempSync(path.join(os.tmpdir(), 'justoverlay-window-'));
   try {
+    // Before the checks that swap the real Save handler for a stand-in.
+    try { await checkYourTurn(win, footage); } catch (err) { problems.push('turn check stopped: ' + err.message); }
     await checkFolderDrop(win, footage);
     await checkEditor(win);
     try { await checkRoundOne(win, footage); } catch (err) { problems.push('round one stopped: ' + err.message); }
@@ -1184,4 +1304,4 @@ app.whenReady().then(async () => {
   app.exit(problems.length ? 1 : 0);
 });
 
-setTimeout(() => { console.error('timed out'); console.error(problems.join('\n')); app.exit(2); }, 150000);
+setTimeout(() => { console.error('timed out'); console.error(problems.join('\n')); app.exit(2); }, 240000);

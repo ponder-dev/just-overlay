@@ -330,7 +330,7 @@ every time.
 
 ## Licences
 
-Built with kit 1.2.0, the parts every Just tool shares (the start screen, the
+Built with kit 1.3.0, the parts every Just tool shares (the start screen, the
 studio layout, the run, the footer, the folder intake), from PonderDev's shared kit. The app's licences page and `justoverlay --describe` (`"kit"`) say
 the same.
 

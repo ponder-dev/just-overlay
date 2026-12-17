@@ -27,7 +27,7 @@
   },
   "{name} could not be opened as a video. It may be empty, cut short or not really a video. Try playing it somewhere else; if it will not play there either, get a fresh copy.": {
     "where": [
-      "src/main.cjs:181"
+      "src/main.cjs:185"
     ],
     "context": [
       ": words.t('{name} could not be opened as a video. It may be empty, cut short or not really a video. Try playing it somewhere else; if it will not play there either, get a fresh copy.', { name }));"
@@ -35,7 +35,7 @@
   },
   "{name} could not be read as a picture or a clip. It may be damaged, or not really a picture. Check it opens somewhere else, or leave it out.": {
     "where": [
-      "src/main.cjs:180"
+      "src/main.cjs:184"
     ],
     "context": [
       "? words.t('{name} could not be read as a picture or a clip. It may be damaged, or not really a picture. Check it opens somewhere else, or leave it out.', { name })"
@@ -43,7 +43,7 @@
   },
   "{name} has no length that could be measured, so nothing can be laid on it. Choose another video.": {
     "where": [
-      "src/renderer/app.js:1153"
+      "src/renderer/app.js:1175"
     ],
     "context": [
       "if (!(total() > 0)) return t('{name} has no length that could be measured, so nothing can be laid on it. Choose another video.', { name });"
@@ -51,7 +51,7 @@
   },
   "{name} has sound but no picture, so there is nothing to lay things on. Choose a video.": {
     "where": [
-      "src/renderer/app.js:1151"
+      "src/renderer/app.js:1173"
     ],
     "context": [
       "if (m.hasVideo === false) return t('{name} has sound but no picture, so there is nothing to lay things on. Choose a video.', { name });"
@@ -59,7 +59,7 @@
   },
   "{name} is a picture, not a video. Choose a video; pictures go on top of it afterwards.": {
     "where": [
-      "src/renderer/app.js:1152"
+      "src/renderer/app.js:1174"
     ],
     "context": [
       "if (m.still) return t('{name} is a picture, not a video. Choose a video; pictures go on top of it afterwards.', { name });"
@@ -67,7 +67,7 @@
   },
   "{name} is a picture. Just Overlay lays things on top of a video, so choose a video here; pictures go on top of it afterwards.": {
     "where": [
-      "src/renderer/app.js:1119"
+      "src/renderer/app.js:1141"
     ],
     "context": [
       "return t('{name} is a picture. Just Overlay lays things on top of a video, so choose a video here; pictures go on top of it afterwards.', { name: file.name });"
@@ -83,7 +83,7 @@
   },
   "{name} is a sound file, not a video. Choose a video to lay things on.": {
     "where": [
-      "src/renderer/app.js:1121"
+      "src/renderer/app.js:1143"
     ],
     "context": [
       "if (file.kind === 'sound') return t('{name} is a sound file, not a video. Choose a video to lay things on.', { name: file.name });"
@@ -91,7 +91,7 @@
   },
   "{name} is a sound file; only pictures and clips go on top.": {
     "where": [
-      "src/renderer/app.js:1326"
+      "src/renderer/app.js:1348"
     ],
     "context": [
       "if (f.kind === 'sound') return t('{name} is a sound file; only pictures and clips go on top.', { name: f.name });"
@@ -107,7 +107,7 @@
   },
   "{name} is an iPhone picture (HEIC) this window cannot lay on. Export it as a JPG or PNG first.": {
     "where": [
-      "src/renderer/app.js:1325"
+      "src/renderer/app.js:1347"
     ],
     "context": [
       "if (f.ext === 'heic' || f.ext === 'heif') return t('{name} is an iPhone picture (HEIC) this window cannot lay on. Export it as a JPG or PNG first.', { name: f.name });"
@@ -115,7 +115,7 @@
   },
   "{name} is not a kind of video Just Overlay opens. It takes MP4, MOV, M4V, MKV, WebM and AVI.": {
     "where": [
-      "src/renderer/app.js:1122"
+      "src/renderer/app.js:1144"
     ],
     "context": [
       "return t('{name} is not a kind of video Just Overlay opens. It takes MP4, MOV, M4V, MKV, WebM and AVI.', { name: file.name });"
@@ -123,7 +123,7 @@
   },
   "{name} is not a picture or a clip Just Overlay can lay on a video.": {
     "where": [
-      "src/renderer/app.js:1327"
+      "src/renderer/app.js:1349"
     ],
     "context": [
       "return t('{name} is not a picture or a clip Just Overlay can lay on a video.', { name: f.name });"
@@ -171,7 +171,7 @@
   },
   "A folder of videos": {
     "where": [
-      "src/main.cjs:410"
+      "src/main.cjs:459"
     ],
     "context": [
       "title: words.t('A folder of videos'),"
@@ -189,7 +189,7 @@
   },
   "A picture to lay on top": {
     "where": [
-      "src/main.cjs:466"
+      "src/main.cjs:515"
     ],
     "context": [
       "title: video ? words.t('A video to lay on top') : words.t('A picture to lay on top'),"
@@ -239,7 +239,7 @@
   },
   "A video is still being made.": {
     "where": [
-      "src/main.cjs:585"
+      "src/main.cjs:637"
     ],
     "context": [
       "message: words.t('A video is still being made.'),"
@@ -247,7 +247,7 @@
   },
   "A video to lay on top": {
     "where": [
-      "src/main.cjs:466"
+      "src/main.cjs:515"
     ],
     "context": [
       "title: video ? words.t('A video to lay on top') : words.t('A picture to lay on top'),"
@@ -321,7 +321,7 @@
   },
   "Could not tell where that file is. Try \"Choose a video\" instead.": {
     "where": [
-      "src/renderer/app.js:1343"
+      "src/renderer/app.js:1365"
     ],
     "context": [
       "if (!paths.length) return complain(t('Could not tell where that file is. Try \"Choose a video\" instead.'));"
@@ -345,7 +345,7 @@
   },
   "Drop a video or a folder to start": {
     "where": [
-      "src/renderer/app.js:1332"
+      "src/renderer/app.js:1354"
     ],
     "context": [
       "? t('Drop a video or a folder to start')"
@@ -353,7 +353,7 @@
   },
   "Drop pictures, clips or a folder to lay on top. A video dropped here becomes a layer.": {
     "where": [
-      "src/renderer/app.js:1333"
+      "src/renderer/app.js:1355"
     ],
     "context": [
       ": t('Drop pictures, clips or a folder to lay on top. A video dropped here becomes a layer.')),"
@@ -449,7 +449,7 @@
   },
   "It did not finish.": {
     "where": [
-      "src/renderer/app.js:1432"
+      "src/renderer/app.js:1454"
     ],
     "context": [
       "const said = answer && answer.error ? answer.error : t('It did not finish.');"
@@ -819,7 +819,7 @@
   },
   "No place was chosen to save the video. Press Make the video and pick one.": {
     "where": [
-      "src/main.cjs:523"
+      "src/main.cjs:575"
     ],
     "context": [
       "throw new Error(words.t('No place was chosen to save the video. Press Make the video and pick one.'));"
@@ -859,7 +859,7 @@
   },
   "Nothing was made, and no half-finished file was left behind.": {
     "where": [
-      "src/renderer/app.js:1430"
+      "src/renderer/app.js:1452"
     ],
     "context": [
       "return run.done({ title: t('Stopped.'), detail: t('Nothing was made, and no half-finished file was left behind.'), reveal: false });"
@@ -867,7 +867,7 @@
   },
   "One other file was not a video and was left alone.|{n} other files were not a video and were left alone.": {
     "where": [
-      "src/renderer/app.js:1142"
+      "src/renderer/app.js:1164"
     ],
     "context": [
       "others ? tn(others, 'One other file was not a video and was left alone.', '{n} other files were not a video and were left alone.') : '',"
@@ -875,7 +875,7 @@
   },
   "Opened {name}, the first of {count} videos. Just Overlay puts things on one video at a time.": {
     "where": [
-      "src/renderer/app.js:1140"
+      "src/renderer/app.js:1162"
     ],
     "context": [
       "? t('Opened {name}, the first of {count} videos. Just Overlay puts things on one video at a time.', { name: first.name, count: videos.length })"
@@ -899,7 +899,7 @@
   },
   "Pictures": {
     "where": [
-      "src/main.cjs:471"
+      "src/main.cjs:520"
     ],
     "context": [
       ": [{ name: words.t('Pictures'), extensions: IMAGE_EXTENSIONS }],"
@@ -907,7 +907,7 @@
   },
   "Press again to drop the layer|Press again to drop the {n} layers": {
     "where": [
-      "src/renderer/app.js:1304"
+      "src/renderer/app.js:1326"
     ],
     "context": [
       "el('clear').textContent = tn(n, 'Press again to drop the layer', 'Press again to drop the {n} layers');"
@@ -987,7 +987,7 @@
   },
   "Something is already being made": {
     "where": [
-      "src/main.cjs:519"
+      "src/main.cjs:571"
     ],
     "context": [
       "if (running) return { ok: false, refused: true, error: words.t('Something is already being made') };"
@@ -1003,9 +1003,9 @@
   },
   "That could not be found.": {
     "where": [
-      "src/renderer/app.js:1132",
-      "src/renderer/app.js:1203",
-      "src/renderer/app.js:1351"
+      "src/renderer/app.js:1154",
+      "src/renderer/app.js:1225",
+      "src/renderer/app.js:1373"
     ],
     "context": [
       ": t('That could not be found.'));",
@@ -1015,7 +1015,7 @@
   },
   "That is one of the files this is reading. Just Overlay never writes over your video or anything you put on it, so pick another name.": {
     "where": [
-      "src/main.cjs:533"
+      "src/main.cjs:585"
     ],
     "context": [
       "throw new Error(words.t('That is one of the files this is reading. Just Overlay never writes over your video or anything you put on it, so pick another name.'));"
@@ -1103,7 +1103,7 @@
   },
   "The video did not get made, and no half-finished file was left behind. What ffmpeg, the program that makes it, said:": {
     "where": [
-      "src/renderer/app.js:1437"
+      "src/renderer/app.js:1459"
     ],
     "context": [
       "return run.failed(t('The video did not get made, and no half-finished file was left behind. What ffmpeg, the program that makes it, said:') + '\\n' + said);"
@@ -1127,7 +1127,7 @@
   },
   "The video to put things on": {
     "where": [
-      "src/main.cjs:393"
+      "src/main.cjs:442"
     ],
     "context": [
       "title: words.t('The video to put things on'),"
@@ -1143,7 +1143,7 @@
   },
   "The video underneath is now {name}. Your layers are kept.": {
     "where": [
-      "src/renderer/app.js:1226"
+      "src/renderer/app.js:1248"
     ],
     "context": [
       "el('open-note').textContent = t('The video underneath is now {name}. Your layers are kept.', { name: videos[0].name });"
@@ -1159,7 +1159,7 @@
   },
   "There are no pictures or clips in that folder to lay on the video.": {
     "where": [
-      "src/renderer/app.js:1350"
+      "src/renderer/app.js:1372"
     ],
     "context": [
       "? t('There are no pictures or clips in that folder to lay on the video.')"
@@ -1167,7 +1167,7 @@
   },
   "There are no videos in that folder.": {
     "where": [
-      "src/renderer/app.js:1131"
+      "src/renderer/app.js:1153"
     ],
     "context": [
       "? t('There are no videos in that folder.')"
@@ -1175,7 +1175,7 @@
   },
   "There is already a file with that name, and Just Overlay never writes over one. Pick another name.": {
     "where": [
-      "src/main.cjs:536"
+      "src/main.cjs:588"
     ],
     "context": [
       "throw new Error(words.t('There is already a file with that name, and Just Overlay never writes over one. Pick another name.'));"
@@ -1191,7 +1191,7 @@
   },
   "There is no video to put anything on yet": {
     "where": [
-      "src/main.cjs:526"
+      "src/main.cjs:578"
     ],
     "context": [
       "if (!sources.length) throw new Error(words.t('There is no video to put anything on yet'));"

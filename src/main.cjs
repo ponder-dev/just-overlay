@@ -45,6 +45,8 @@ const APP_VERSION = (() => {
 // tells it the language as it starts; until then it is English.
 const { language } = require('./kit/lang.cjs');
 const { offerMenuEntry } = require('./kit/desktop.cjs');
+// Your turn in a flow (CONTRACT.md section 13): the belt opens this window with files handed in.
+const { create: createTurn } = require('./kit/turn.cjs');
 const { family } = require('./kit/family.cjs');
 const words = language({
   ipcMain, shell,
@@ -63,6 +65,8 @@ family({ ipcMain, shell });
 let win = null;
 let licenceWindow = null;
 let running = null;
+// The flow the window was opened for, if any (set in registerHandlers, before the first window).
+let beltTurn = null;
 // The folder of the last file chosen, from a dialog or a drop. Windows starts
 // an Open window in Downloads otherwise, which is usually empty and, filtered
 // to videos or pictures, shows nothing at all.
@@ -310,7 +314,52 @@ function fitToScreen(opts) {
  * own window. Without that the test would be checking a renderer that has
  * nothing to talk to, and would miss a handler going missing here.
  */
-function registerHandlers() {
+/*
+ * The pictures a flow saved for this step, in the command line's own words:
+ * --image <file>, each followed by its --at x,y and --size w. Only a picture
+ * that is there, by a full path, is taken; it is allowed to be served the way
+ * a chosen one is. Anything else in the list is left to the tool as it is.
+ */
+function turnLayers(args) {
+  const layers = [];
+  const list = Array.isArray(args) ? args.map(String) : [];
+  const nums = (v, n) => { const a = String(v).split(',').map(Number); return a.length === n && a.every(Number.isFinite) ? a : null; };
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] === '--image' && list[i + 1]) {
+      const file = list[++i];
+      let ok = false;
+      try { ok = path.isAbsolute(file) && fs.statSync(file).isFile() && IMAGE_EXTENSIONS.includes(path.extname(file).slice(1).toLowerCase()); } catch (err) { ok = false; }
+      if (ok) { allowMedia([file]); layers.push({ kind: 'image', path: file }); } else layers.push(null);
+    } else if (list[i] === '--at' && list[i + 1]) {
+      const v = nums(list[++i], 2); const last = layers[layers.length - 1];
+      if (v && last) { last.x = v[0]; last.y = v[1]; }
+    } else if (list[i] === '--size' && list[i + 1]) {
+      const v = nums(list[++i], 1); const last = layers[layers.length - 1];
+      if (v && last && v[0] > 0) last.w = v[0];
+    }
+  }
+  return layers.filter(Boolean);
+}
+
+function registerHandlers({ argv = process.argv } = {}) {
+  // Read before the first window is made. The video goes through the same door
+  // a dropped file does, and the pictures the flow saved ride along as layers.
+  // Once the person says Done or Skip the window closes itself (a test keeps it open).
+  beltTurn = createTurn({
+    app, ipcMain, tool: 'justoverlay', argv,
+    admit: async (paths) => {
+      // One turn of the event loop first: the first handoff is read inside createTurn, before beltTurn is set.
+      await null;
+      const list = paths.filter((p) => typeof p === 'string');
+      allowMedia(list);
+      const ok = list.filter((p) => { try { return allowed.has(fs.realpathSync(path.resolve(p))); } catch (err) { return false; } });
+      if (ok.length) lastOpenDir = path.dirname(path.resolve(ok[0]));
+      return { paths: ok, layers: turnLayers(beltTurn && beltTurn.handoff ? beltTurn.handoff.args : []) };
+    },
+    getWindow: () => win,
+    afterAnswer: () => { if (process.env.JUST_TEST_NO_WINDOW !== '1') setTimeout(() => app.quit(), 1500); },
+  });
+
   // Nothing in this app navigates and nothing opens a second window of its
   // own, so both are refused rather than filtered. There is no allowlist to
   // get wrong if there is no allowlist.
@@ -504,6 +553,9 @@ function registerHandlers() {
     const suggested = plan.outputFor(job, fs.existsSync);
     const format = (job && job.output && job.output.format) || plan.DEFAULT_FORMAT;
     const shape = plan.OUTPUT_FORMATS[format] || plan.OUTPUT_FORMATS[plan.DEFAULT_FORMAT];
+    // In a flow the result goes into the flow's folder, under a free name, with no dialog.
+    const inTheFlow = beltTurn && beltTurn.outputFor(path.basename(suggested));
+    if (inTheFlow) return inTheFlow;
     const r = await dialog.showSaveDialog(win, {
       defaultPath: suggested,
       filters: [{ name: ({ mov: words.t('MOV video'), mkv: words.t('MKV video') })[format] || words.t('MP4 video'), extensions: [shape.ext.slice(1)] }],
@@ -629,5 +681,6 @@ if (process.env.JUST_TEST_NO_WINDOW !== '1') {
 
 module.exports = {
   registerHandlers, serveMedia, allowMedia, requireAllowed, binary, mediaUrl, guardClose, isMaking,
+  turn: () => beltTurn,
   WINDOW_OPTIONS, MEDIA_SCHEME,
 };

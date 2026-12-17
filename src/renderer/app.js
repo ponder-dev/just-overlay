@@ -1097,6 +1097,28 @@ Kit.footer(document.querySelector('footer'), {
   onSite: () => bridge.openSite(),
   onLicences: () => bridge.openLicences(),
 });
+// Opened by a flow for one step: the video takes the dropped-file path, the pictures the flow saved
+// are laid on it, a bar says where this is, and Done and Skip answer (the kit's turn part).
+// Outside a flow it does nothing.
+const belt = Kit.turn({
+  bridge: bridge.turn,
+  onFiles: async (paths, admitted) => {
+    await intake(paths);
+    const layers = (admitted && Array.isArray(admitted.layers)) ? admitted.layers : [];
+    if (!job.video || !layers.length) return;
+    const before = job.overlays.length;
+    await addPaths('image', layers.map((l) => ({ kind: 'image', path: l.path })));
+    // Where and how big the flow said, for each picture that was laid.
+    for (let i = 0; i < layers.length; i++) {
+      const layer = job.overlays[before + i];
+      if (!layer || layer.path !== layers[i].path) continue;
+      if (Number.isFinite(layers[i].x) && Number.isFinite(layers[i].y)) { layer.x = layers[i].x; layer.y = layers[i].y; }
+      if (Number.isFinite(layers[i].w)) layer.w = layers[i].w;
+    }
+    stale();
+    redraw();
+  },
+});
 
 async function browse() {
   try {
@@ -1439,6 +1461,7 @@ async function make(out) {
 
   const path = answer.path || out;
   lastMade = path;
+  belt.made(path);   // in a flow, a result in the flow's folder wakes Done up
   run.done({ title: t('Done.'), detail: path });
   el('run').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
