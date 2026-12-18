@@ -539,9 +539,28 @@ async function checkEditor(win) {
     if (JSON.stringify(laid) !== want) problems.push('a folder dropped on the studio laid ' + JSON.stringify(laid) + ', not ' + want);
 
     // Each layer is a picture tile: the picture itself, a frame grabbed from the clip (the video icon shows until it is there), and a number badge.
-    const tilePics = () => win.webContents.executeJavaScript(`[...document.querySelectorAll('#layer-list .k-tile')].map((r) => [r.classList.contains('k-tile'), !!r.querySelector('.k-tile-pic > img'), r.querySelector('.k-tile-badge').textContent])`);
+    const tilePics = () => win.webContents.executeJavaScript(`[...document.querySelectorAll('#layer-list .k-tile')].map((r) => [!!r.querySelector('.k-tile-pic > img'), r.querySelector('.k-tile-badge').textContent])`);
     await waitFor(win, `document.querySelectorAll('#layer-list .k-tile:nth-child(2) .k-tile-pic > img').length === 1`);
-    if (JSON.stringify(await tilePics()) !== JSON.stringify([[true, true, '3'], [true, true, '2'], [true, true, '1']])) problems.push('the layer tiles did not each show a picture and the layer number: ' + JSON.stringify(await tilePics()));
+    if (JSON.stringify(await tilePics()) !== JSON.stringify([[true, '3'], [true, '2'], [true, '1']])) problems.push('the layer tiles did not each show a picture and the layer number: ' + JSON.stringify(await tilePics()));
+    // A redraw keeps the clip's frame: choosing another layer redraws the list, and the frame stays.
+    const clipTile = `[...document.querySelectorAll('#layer-list .k-tile')].find((r) => r.querySelector('.k-tile-caption').textContent === 'clip.mp4')`;
+    await win.webContents.executeJavaScript(`document.querySelector('#layer-list .k-tile').click()`);
+    if (!(await win.webContents.executeJavaScript(`!!${clipTile}.querySelector('.k-tile-pic > img')`))) problems.push('the clip tile lost its frame when another layer was chosen');
+    await win.webContents.executeJavaScript(`document.getElementById('layer-down').click()`);
+    if (!(await win.webContents.executeJavaScript(`!!${clipTile}.querySelector('.k-tile-pic > img')`))) problems.push('the clip tile lost its frame after Send back');
+    await win.webContents.executeJavaScript(`document.getElementById('layer-up').click()`);
+    // A shape's tile is the very colour the stage draws, for each of the six.
+    await win.webContents.executeJavaScript(`document.getElementById('add-shape').click()`);
+    await waitFor(win, `document.querySelectorAll('#layer-list .tile-swatch').length === 1`);
+    for (const c of ['white', 'black', 'red', 'yellow', 'green', 'blue']) {
+      await win.webContents.executeJavaScript(`document.querySelector('#color .k-swatch[data-value="${c}"]').click()`);
+      const got = await win.webContents.executeJavaScript(`(() => {
+        const bg = (n) => getComputedStyle(n).backgroundColor;
+        return [bg(document.querySelector('#layer-list .tile-swatch')), bg(document.querySelector('#frame .layer-shape'))]; })()`);
+      if (got[0] !== got[1]) problems.push('the ' + c + ' shape tile is ' + got[0] + ' and the stage ' + got[1]);
+    }
+    await win.webContents.executeJavaScript(`document.getElementById('layer-remove').click()`);
+    await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 3`);
     const refused = await win.webContents.executeJavaScript(`window.justoverlay.frameOf('/etc/passwd').then(() => 'answered', () => 'refused')`);
     if (refused !== 'refused') problems.push('a frame was made for a file nobody chose');
     if (await win.webContents.executeJavaScript(`document.querySelectorAll('#layer-list .k-row').length`)) problems.push('the layer list still has text rows');
@@ -806,9 +825,25 @@ async function checkRoundOne(win, root) {
   const tabbable = await js(win, `[...document.querySelectorAll('#layer-list .k-tile')].filter((r) => r.tabIndex === 0).length`);
   if (tabbable !== 1) problems.push('the layer list has ' + tabbable + ' rows in the tab order, not one');
   await js(win, `document.querySelector('#layer-list .k-tile').focus()`);
-  await keyOn(win, '@active', { key: 'ArrowDown' });
+  await keyOn(win, '@active', { key: 'ArrowRight' });
   const chose = await js(win, `({ sel: document.querySelector('#layer-list [aria-selected="true"]').dataset.i, focus: document.activeElement.dataset.i, name: document.getElementById('layer-name').textContent })`);
-  if (chose.sel !== '1' || chose.focus !== '1' || !/^Layer 2: /.test(chose.name)) problems.push('Arrow Down in the list did not choose the next layer and keep focus: ' + JSON.stringify(chose));
+  if (chose.sel !== '1' || chose.focus !== '1' || !/^Layer 2: /.test(chose.name)) problems.push('Arrow Right in the list did not choose the next layer and keep focus: ' + JSON.stringify(chose));
+  // Left and Right move one tile, Up and Down a whole row (two columns here), the top layer first.
+  const sel = () => js(win, `document.querySelector('#layer-list [aria-selected="true"]').dataset.i`);
+  await keyOn(win, '@active', { key: 'ArrowLeft' });
+  if (await sel() !== '2') problems.push('Arrow Left did not choose the layer above, chose ' + await sel());
+  await js(win, `document.getElementById('layer-list').style.gridTemplateColumns = 'repeat(2, 1fr)'`);
+  await keyOn(win, '@active', { key: 'ArrowDown' });
+  if (await sel() !== '0') problems.push('Arrow Down in two columns did not move a row, chose ' + await sel());
+  await keyOn(win, '@active', { key: 'ArrowUp' });
+  if (await sel() !== '2') problems.push('Arrow Up in two columns did not move a row, chose ' + await sel());
+  await js(win, `document.getElementById('layer-list').style.gridTemplateColumns = ''`);
+  await keyOn(win, '@active', { key: 'ArrowRight' });
+  await keyOn(win, '@active', { key: 'ArrowRight' });
+  await keyOn(win, '@active', { key: 'ArrowLeft' });
+  await keyOn(win, '@active', { key: 'ArrowLeft' });
+  await keyOn(win, '@active', { key: 'ArrowRight' });
+  if (await sel() !== '1') problems.push('the arrow keys ended on layer ' + await sel() + ', not 1');
   const pos = () => js(win, `[document.getElementById('pos-x').value, document.getElementById('pos-y').value, document.getElementById('pos-w').value].map(Number)`);
   const p0 = await pos();
   await keyOn(win, '@active', { key: 'ArrowRight', altKey: true });

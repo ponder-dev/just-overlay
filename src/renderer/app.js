@@ -625,7 +625,6 @@ function describe(layer) {
    tiles: its own picture, a frame grabbed from a clip, or a swatch of the
    shape; the number messages use is the badge and its window is the note. */
 const thumbs = new Map(); // a clip's path to a small picture of one frame, or '' while it is being grabbed
-const SWATCH = { white: '#ffffff', black: '#000000', red: '#e5484d', yellow: '#f5d90a', green: '#30a46c', blue: '#3e63dd' };
 
 // One frame of a clip is made by the main side (its own ffmpeg), so the window never waits on it.
 function grabFrame(path, done) {
@@ -638,7 +637,7 @@ function drawTilePicture(box, item) {
   if (layer.kind === 'shape') {
     const sw = document.createElement('div');
     sw.className = layer.outline ? 'layer-shape outline tile-swatch' : 'layer-shape tile-swatch';
-    cssVar(sw, '--shape', SWATCH[String(layer.color).split('@')[0]] || String(layer.color || '#ffffff'));
+    cssVar(sw, '--shape', String(layer.color || 'white')); // the very value the stage uses
     box.append(sw);
   } else if (layer.kind === 'image') {
     const img = document.createElement('img');
@@ -648,21 +647,23 @@ function drawTilePicture(box, item) {
     box.append(img);
   } else {
     const have = thumbs.get(layer.path);
+    const frameImg = (url) => {
+      const img = document.createElement('img');
+      img.alt = ''; img.draggable = false; img.src = url;
+      return img;
+    };
     const show = (url) => {
       if (!url || url === '-') return;
       for (const li of el('layer-list').querySelectorAll('.k-tile')) {
         if (li.dataset.path !== layer.path) continue;
         const pic = li.querySelector('.k-tile-pic');
         const icon = pic && pic.querySelector(':scope > .k-icon');
-        if (!icon) continue;
-        const img = document.createElement('img');
-        img.alt = ''; img.draggable = false; img.src = url;
-        icon.replaceWith(img);
+        if (icon) icon.replaceWith(frameImg(url));
       }
     };
+    if (have && have !== '-') { box.append(frameImg(have)); return; } // a frame already in hand goes straight into this box
     box.append(Kit.icon('video'));
-    if (have) show(have);
-    else if (have === undefined) { thumbs.set(layer.path, ''); setTimeout(() => grabFrame(layer.path, show), 0); }
+    if (have === undefined) { thumbs.set(layer.path, ''); setTimeout(() => grabFrame(layer.path, show), 0); }
   }
 }
 
@@ -736,9 +737,14 @@ el('layer-list').addEventListener('keydown', (e) => {
     return grow((key === ']' ? 1 : -1) * (e.shiftKey ? 0.05 : 0.02));
   }
   if (e.altKey) return;
-  // The tiles run top layer first, left to right, so left and up go toward the top.
-  if (key === 'ArrowUp' || key === 'ArrowLeft') { handled(); return select(Math.min(last, i + 1)); }
-  if (key === 'ArrowDown' || key === 'ArrowRight') { handled(); return select(Math.max(0, i - 1)); }
+  // Up and Down move a whole row of the grid, Left and Right one tile.
+  const cols = Math.max(1, getComputedStyle(el('layer-list')).gridTemplateColumns.split(' ').filter(Boolean).length);
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[key];
+  if (step !== undefined) {
+    handled();
+    const at = Math.min(last, Math.max(0, (last - i) + step)); // place in the list, top layer first
+    return select(last - at);
+  }
   if (key === 'Home') { handled(); return select(last); }
   if (key === 'End') { handled(); return select(0); }
   if (key === 'Enter' || key === ' ') { handled(); return select(i); }
