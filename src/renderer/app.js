@@ -621,54 +621,78 @@ function describe(layer) {
 
 /* Top of the list is the top of the stack, which is the way every layer list
    anybody has used works. The array is the other way round, bottom first, so
-   the mapping happens once, here. Each row is the kit's list row; the bar at
-   its end is the layer's window against the whole video. */
+   the mapping happens once, here. Each layer is one of the kit's picture
+   tiles: its own picture, a frame grabbed from a clip, or a swatch of the
+   shape; the number messages use is the badge and its window is the note. */
+const thumbs = new Map(); // a clip's path to a small picture of one frame, or '' while it is being grabbed
+const SWATCH = { white: '#ffffff', black: '#000000', red: '#e5484d', yellow: '#f5d90a', green: '#30a46c', blue: '#3e63dd' };
+
+// One frame of a clip is made by the main side (its own ffmpeg), so the window never waits on it.
+function grabFrame(path, done) {
+  bridge.frameOf(path).then((url) => { thumbs.set(path, url || '-'); done(url); }, () => { thumbs.set(path, '-'); });
+}
+
+function drawTilePicture(box, item) {
+  const layer = job.overlays[item.id];
+  if (!layer) return;
+  if (layer.kind === 'shape') {
+    const sw = document.createElement('div');
+    sw.className = layer.outline ? 'layer-shape outline tile-swatch' : 'layer-shape tile-swatch';
+    cssVar(sw, '--shape', SWATCH[String(layer.color).split('@')[0]] || String(layer.color || '#ffffff'));
+    box.append(sw);
+  } else if (layer.kind === 'image') {
+    const img = document.createElement('img');
+    img.alt = ''; img.draggable = false; img.loading = 'lazy'; img.decoding = 'async';
+    img.src = bridge.fileUrl(layer.path);
+    img.addEventListener('error', () => img.replaceWith(Kit.icon('photo')));
+    box.append(img);
+  } else {
+    const have = thumbs.get(layer.path);
+    const show = (url) => {
+      if (!url || url === '-') return;
+      for (const li of el('layer-list').querySelectorAll('.k-tile')) {
+        if (li.dataset.path !== layer.path) continue;
+        const pic = li.querySelector('.k-tile-pic');
+        const icon = pic && pic.querySelector(':scope > .k-icon');
+        if (!icon) continue;
+        const img = document.createElement('img');
+        img.alt = ''; img.draggable = false; img.src = url;
+        icon.replaceWith(img);
+      }
+    };
+    box.append(Kit.icon('video'));
+    if (have) show(have);
+    else if (have === undefined) { thumbs.set(layer.path, ''); setTimeout(() => grabFrame(layer.path, show), 0); }
+  }
+}
+
 function drawList() {
   const list = el('layer-list');
   const hadFocus = list.contains(document.activeElement);
-  list.textContent = '';
-  const dur = total();
-  // One row is in the tab order: the chosen one, or the top one when none is.
-  const tabbable = job.overlays[picked] ? picked : job.overlays.length - 1;
-
+  const items = [];
   for (let i = job.overlays.length - 1; i >= 0; i--) {
     const layer = job.overlays[i];
     const w = windowOf(layer);
-
-    const row = document.createElement('li');
-    row.className = 'k-row layer-row';
-    row.dataset.i = String(i);
-    row.setAttribute('role', 'option');
-    row.setAttribute('aria-selected', i === picked ? 'true' : 'false');
-    row.tabIndex = i === tabbable ? 0 : -1;
-    row.setAttribute('aria-label', t('Layer {n}: {what}, {from} to {until}', { n: i + 1, what: describe(layer), from: clock(w.start), until: clock(w.end) }));
-
-    // The number messages use ("Layer 2 ..."), counted from the bottom.
-    const no = document.createElement('span');
-    no.className = 'layer-no mono';
-    no.textContent = String(i + 1);
-
-    const what = document.createElement('span');
-    what.className = 'k-row-name layer-name-cell';
-    what.textContent = describe(layer);
-    what.title = describe(layer);
-
-    const when = document.createElement('span');
-    when.className = 'when mono';
-    when.textContent = t('{from} to {until}', { from: clock(w.start), until: clock(w.end) });
-
-    const bar = document.createElement('span');
-    bar.className = 'when-bar';
-    const fill = document.createElement('span');
-    if (dur > 0) {
-      cssVar(fill, '--from', pct(w.start / dur));
-      cssVar(fill, '--until', pct(1 - w.end / dur));
-    }
-    bar.appendChild(fill);
-
-    row.append(Kit.icon(KIND_ICON[layer.kind] || 'layers'), no, what, when, bar);
-    list.appendChild(row);
+    items.push({
+      id: String(i),
+      caption: describe(layer),
+      badge: String(i + 1), // the number messages use ("Layer 2 ..."), counted from the bottom
+      note: t('{from} to {until}', { from: clock(w.start), until: clock(w.end) }),
+      title: describe(layer),
+      layer, w,
+    });
   }
+  Kit.tiles.render(list, items, {
+    selected: job.overlays[picked] ? String(picked) : null,
+    picture: drawTilePicture,
+    onSelect: (id) => select(Number(id)),
+    decorate: (li, item) => {
+      li.classList.add('layer-row');
+      li.dataset.i = item.id;
+      if (item.layer.kind === 'video') li.dataset.path = item.layer.path;
+      li.setAttribute('aria-label', t('Layer {n}: {what}, {from} to {until}', { n: Number(item.id) + 1, what: describe(item.layer), from: clock(item.w.start), until: clock(item.w.end) }));
+    },
+  });
 
   if (hadFocus) {
     const row = list.querySelector('.layer-row[tabindex="0"]');
@@ -712,13 +736,14 @@ el('layer-list').addEventListener('keydown', (e) => {
     return grow((key === ']' ? 1 : -1) * (e.shiftKey ? 0.05 : 0.02));
   }
   if (e.altKey) return;
-  if (key === 'ArrowUp') { handled(); return select(Math.min(last, i + 1)); }
-  if (key === 'ArrowDown') { handled(); return select(Math.max(0, i - 1)); }
+  // The tiles run top layer first, left to right, so left and up go toward the top.
+  if (key === 'ArrowUp' || key === 'ArrowLeft') { handled(); return select(Math.min(last, i + 1)); }
+  if (key === 'ArrowDown' || key === 'ArrowRight') { handled(); return select(Math.max(0, i - 1)); }
   if (key === 'Home') { handled(); return select(last); }
   if (key === 'End') { handled(); return select(0); }
   if (key === 'Enter' || key === ' ') { handled(); return select(i); }
   if (key === 'Delete' || key === 'Backspace') { handled(); removeLayer(i); }
-});
+}, true); // before the tiles' own arrows, so one key does one thing
 
 /* Moving and sizing the chosen layer by a fixed step, through plan.js, then the
    same clamp as a drag. */
@@ -743,10 +768,6 @@ function grow(dw) {
   afterEdit();
 }
 
-el('layer-list').addEventListener('click', (e) => {
-  const row = e.target.closest('.layer-row');
-  if (row) select(Number(row.dataset.i));
-});
 
 /* ================================================== the panel for one layer === */
 

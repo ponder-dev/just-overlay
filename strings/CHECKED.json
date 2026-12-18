@@ -1,8 +1,8 @@
 {
   "about": "Written by bin/words. The release refuses this tool when these files change without a new run.",
-  "date": "2026-12-17",
+  "date": "2026-12-18",
   "files": {
-    "en.json": "546291bcfaf4375d5b7cfe4adbc0602fdb0ded615f048267ed4ac7db6aea7372",
+    "en.json": "8bcb6a2291ba277457e84b59f5d694c76028ca4bbf47be4b438e87423efd5366",
     "de.json": "086634859ca8624789df009b73d8f4cf4e1806da241d82ea5565d02587fb01fd",
     "es.json": "132516974a10f5e934754b0be8d3ff353482013981d07a37d7fbd04362e01c24",
     "fr.json": "620db26049fa0f76521c73527099a9425626a69c37c03e1f82e0d992b8e51c2a",

@@ -109,6 +109,8 @@ contextBridge.exposeInMainWorld('justoverlay', {
   // other side works out what to read from the layers themselves, so a layer
   // added here can never be missed by the check over there.
   probe: (job) => ipcRenderer.invoke('probe', job),
+  // One small frame of a clip the person chose, for its tile in the layer list.
+  frameOf: (file) => ipcRenderer.invoke('frame-of', file),
   chooseOutput: (job) => ipcRenderer.invoke('choose-output', job),
   composite: (job, out) => ipcRenderer.invoke('composite', { job, out }),
   cancelComposite: () => ipcRenderer.invoke('cancel-composite'),

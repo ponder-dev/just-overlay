@@ -541,6 +541,30 @@ function registerHandlers({ argv = process.argv } = {}) {
   });
 
   /*
+   * One small frame of a clip the person chose, as a picture the page can show
+   * in the layer's tile. Made by ffmpeg, a little in from the start (a clip
+   * often opens on black), kept for the rest of the run, and refused for any
+   * file the person did not choose. A clip it cannot read has no picture,
+   * and the tile keeps its icon.
+   */
+  const frames = new Map();
+  ipcMain.handle('frame-of', async (_e, file) => {
+    if (typeof file !== 'string') return '';
+    requireAllowed([file]);
+    if (frames.has(file)) return frames.get(file);
+    const made = await new Promise((resolve) => {
+      require('node:child_process').execFile(binary('ffmpeg'), [
+        '-hide_banner', '-loglevel', 'error', '-ss', '0.1', '-i', file,
+        '-frames:v', '1', '-vf', 'scale=208:-2', '-f', 'image2pipe', '-c:v', 'mjpeg', '-q:v', '5', '-',
+      ], { encoding: 'buffer', maxBuffer: 4 * 1024 * 1024, timeout: 20000 }, (err, out) => {
+        resolve(!err && out && out.length ? `data:image/jpeg;base64,${out.toString('base64')}` : '');
+      });
+    });
+    frames.set(file, made);
+    return made;
+  });
+
+  /*
    * Where the finished video goes.
    *
    * The name offered is plan.outputFor, which is the same name the command

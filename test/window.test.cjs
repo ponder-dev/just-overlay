@@ -67,7 +67,7 @@ const BRIDGE = [
   'language', 'translationMistake', 'openSibling', 'reloadWindow',
   'openSite', 'openLicences', 'revealFile', 'admitDropped', 'fileUrl',
   'skillText', 'openHowItWorks', 'version', 'folderButton',
-  'pickVideo', 'pickFolder', 'gather', 'pickOverlay', 'probe', 'chooseOutput',
+  'pickVideo', 'pickFolder', 'gather', 'pickOverlay', 'probe', 'frameOf', 'chooseOutput',
   'composite', 'cancelComposite', 'onProgress',
   // Your turn in a flow (the kit's, kit/turn.cjs): an object of three functions.
   'turn',
@@ -256,7 +256,7 @@ async function checkYourTurn(win, root) {
     const one = handoff(2);
     if (!belt.take(['app', '--belt-turn', one.file])) problems.push('turn: a good handoff was refused');
     await open();
-    if (!(await until(`document.querySelectorAll('#layer-list .k-row').length === 1`))) problems.push('turn: the flow\'s picture was not laid on the video');
+    if (!(await until(`document.querySelectorAll('#layer-list .k-tile').length === 1`))) problems.push('turn: the flow\'s picture was not laid on the video');
     const laid = await js(`({ x: document.getElementById('pos-x').value, y: document.getElementById('pos-y').value, w: document.getElementById('pos-w').value })`);
     if (laid.x !== '60' || laid.y !== '50' || laid.w !== '25') problems.push('turn: the picture is not where the flow said: ' + JSON.stringify(laid));
     let b = await bar();
@@ -521,7 +521,7 @@ async function fitAndShoot(win, label) {
 
 async function checkEditor(win) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'justoverlay-window-'));
-  const rows = () => win.webContents.executeJavaScript(`[...document.querySelectorAll('#layer-list .k-row')].map((r) => [r.querySelector('.k-row-name').textContent, r.querySelector('.k-icon').dataset.icon])`);
+  const rows = () => win.webContents.executeJavaScript(`[...document.querySelectorAll('#layer-list .k-tile')].map((r) => r.querySelector('.k-tile-caption').textContent)`);
   const errorLine = () => win.webContents.executeJavaScript(`document.getElementById('error').textContent`);
   try {
     const logos = path.join(root, 'Logos');
@@ -532,11 +532,19 @@ async function checkEditor(win) {
     makePicture(path.join(logos, '._logo.png'));
     fs.writeFileSync(path.join(logos, 'readme.txt'), 'words');
     await dropOnWindow(win, [logos]);
-    await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 3`);
+    await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 3`);
     const laid = await rows();
     // Top of the list is the top of the stack, which is the last one laid.
-    const want = JSON.stringify([['tag.jpg', 'photo'], ['clip.mp4', 'video'], ['logo.png', 'photo']]);
+    const want = JSON.stringify(['tag.jpg', 'clip.mp4', 'logo.png']);
     if (JSON.stringify(laid) !== want) problems.push('a folder dropped on the studio laid ' + JSON.stringify(laid) + ', not ' + want);
+
+    // Each layer is a picture tile: the picture itself, a frame grabbed from the clip (the video icon shows until it is there), and a number badge.
+    const tilePics = () => win.webContents.executeJavaScript(`[...document.querySelectorAll('#layer-list .k-tile')].map((r) => [r.classList.contains('k-tile'), !!r.querySelector('.k-tile-pic > img'), r.querySelector('.k-tile-badge').textContent])`);
+    await waitFor(win, `document.querySelectorAll('#layer-list .k-tile:nth-child(2) .k-tile-pic > img').length === 1`);
+    if (JSON.stringify(await tilePics()) !== JSON.stringify([[true, true, '3'], [true, true, '2'], [true, true, '1']])) problems.push('the layer tiles did not each show a picture and the layer number: ' + JSON.stringify(await tilePics()));
+    const refused = await win.webContents.executeJavaScript(`window.justoverlay.frameOf('/etc/passwd').then(() => 'answered', () => 'refused')`);
+    if (refused !== 'refused') problems.push('a frame was made for a file nobody chose');
+    if (await win.webContents.executeJavaScript(`document.querySelectorAll('#layer-list .k-row').length`)) problems.push('the layer list still has text rows');
 
     const bare = path.join(root, 'Words');
     fs.mkdirSync(bare);
@@ -555,7 +563,7 @@ async function checkEditor(win) {
     // The studio: its regions are where the kit puts them, and it is exactly
     // the window, so nothing scrolls and the export spot sits at the foot of
     // the side, level with the bottom of the main column.
-    await win.webContents.executeJavaScript(`document.querySelector('#layer-list .k-row:nth-child(2)').click()`);
+    await win.webContents.executeJavaScript(`document.querySelector('#layer-list .k-tile:nth-child(2)').click()`);
     const layout = await win.webContents.executeJavaScript(`(() => {
       const box = (sel) => { const n = document.querySelector(sel); if (!n) return null; const r = n.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, width: r.width, height: r.height }; };
       const app = document.getElementById('app');
@@ -612,14 +620,14 @@ async function checkEditor(win) {
       b.value = '1.4'; b.dispatchEvent(new Event('input', { bubbles: true }));
       return {
         read: document.getElementById('window-read').textContent,
-        row: document.querySelector('#layer-list .k-row[aria-selected="true"] .when').textContent,
+        row: document.querySelector('#layer-list .k-tile[aria-selected="true"] .k-tile-note').textContent,
       };
     })()`);
     if (windowed.read !== '0:00.6 to 0:01.4' || windowed.row !== '0:00.6 to 0:01.4') problems.push('the two-thumb range did not set the window: ' + JSON.stringify(windowed));
 
     // A shape has colours (six swatches) and an outline, and no tilt.
     await win.webContents.executeJavaScript(`document.getElementById('add-shape').click()`);
-    await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 4`);
+    await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 4`);
     const shape = await win.webContents.executeJavaScript(`(async () => {
       const sw = document.querySelectorAll('#color .k-swatch');
       sw[3].click();
@@ -629,7 +637,7 @@ async function checkEditor(win) {
         shown: !document.getElementById('shape-field').hidden,
         tilt: document.getElementById('rotate-field').hidden,
         pressed: [...sw].findIndex((s) => s.getAttribute('aria-pressed') === 'true'),
-        name: document.querySelector('#layer-list .k-row .k-row-name').textContent,
+        name: document.querySelector('#layer-list .k-tile .k-tile-caption').textContent,
       };
     })()`);
     if (shape.count !== 6 || !shape.shown || !shape.tilt || shape.pressed !== 3 || shape.name !== 'Shape, solid yellow' && !/yellow/.test(shape.name)) problems.push('the shape\'s settings are wrong: ' + JSON.stringify(shape));
@@ -749,7 +757,7 @@ async function checkRoundOne(win, root) {
   makePicture(path.join(dir, 'logo.png'));
   fs.writeFileSync(path.join(dir, 'IMG_0001.HEIC'), 'x');
   await dropOnWindow(win, [path.join(dir, 'logo.png')]);
-  await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 1`);
+  await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 1`);
   await dropOnWindow(win, [path.join(dir, 'IMG_0001.HEIC')]);
   await waitFor(win, `document.getElementById('error').textContent !== ''`);
   const heic = await js(win, `document.getElementById('error').textContent`);
@@ -761,7 +769,7 @@ async function checkRoundOne(win, root) {
   // The red line goes when something works: a later good drop clears it.
   makePicture(path.join(dir, 'second.png'));
   await dropOnWindow(win, [path.join(dir, 'second.png')]);
-  await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 2`);
+  await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 2`);
   const stillRed = await js(win, `document.getElementById('error').textContent`);
   if (stillRed) problems.push('the red line stayed after a good drop: ' + stillRed);
 
@@ -771,14 +779,14 @@ async function checkRoundOne(win, root) {
   makePicture(path.join(mixed, 'good.png'));
   fs.writeFileSync(path.join(mixed, 'bad.png'), 'not a picture');
   await dropOnWindow(win, [mixed]);
-  await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 3`);
-  const names = await js(win, `[...document.querySelectorAll('#layer-list .k-row-name')].map((n) => n.textContent)`);
+  await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 3`);
+  const names = await js(win, `[...document.querySelectorAll('#layer-list .k-tile-caption')].map((n) => n.textContent)`);
   const bad = await js(win, `document.getElementById('error').textContent`);
   if (!names.includes('good.png') || names.includes('bad.png')) problems.push('a drop with one bad picture laid: ' + names.join(', '));
   if (!/bad\.png could not be read as a picture or a clip/.test(bad)) problems.push('the bad picture was not named in plain words: ' + bad);
 
   // Numbers: each row carries the number the messages use, counted from the bottom.
-  const numbers = await js(win, `[...document.querySelectorAll('#layer-list .k-row')].map((r) => r.querySelector('.layer-no').textContent)`);
+  const numbers = await js(win, `[...document.querySelectorAll('#layer-list .k-tile')].map((r) => r.querySelector('.k-tile-badge').textContent)`);
   if (numbers.join(',') !== '3,2,1') problems.push('the rows are numbered ' + numbers.join(',') + ', not 3,2,1 from the top');
 
   // Keys: Space on a focused button presses it and does not play the video, and
@@ -787,7 +795,7 @@ async function checkRoundOne(win, root) {
   if (spaceOnButton) problems.push('Space on a focused button was taken for play');
   const deleteOnButton = await keyOn(win, '#add-shape', { key: 'Delete' });
   const playLabel = await js(win, `document.getElementById('play').textContent`);
-  const count = await js(win, `document.querySelectorAll('#layer-list .k-row').length`);
+  const count = await js(win, `document.querySelectorAll('#layer-list .k-tile').length`);
   if (deleteOnButton || playLabel !== 'Play' || count !== 3) problems.push(`keys on a button reached the page: ${deleteOnButton} ${playLabel} ${count}`);
   const spaceOnPage = await js(win, `(() => { document.activeElement.blur(); const ev = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }); document.body.dispatchEvent(ev); return ev.defaultPrevented; })()`);
   if (!spaceOnPage) problems.push('Space on the page itself no longer plays');
@@ -795,9 +803,9 @@ async function checkRoundOne(win, root) {
 
   // The list by keyboard: one row in the tab order, arrows choose, Alt+arrows
   // move, [ and ] resize, and every one keeps focus on the row.
-  const tabbable = await js(win, `[...document.querySelectorAll('#layer-list .k-row')].filter((r) => r.tabIndex === 0).length`);
+  const tabbable = await js(win, `[...document.querySelectorAll('#layer-list .k-tile')].filter((r) => r.tabIndex === 0).length`);
   if (tabbable !== 1) problems.push('the layer list has ' + tabbable + ' rows in the tab order, not one');
-  await js(win, `document.querySelector('#layer-list .k-row').focus()`);
+  await js(win, `document.querySelector('#layer-list .k-tile').focus()`);
   await keyOn(win, '@active', { key: 'ArrowDown' });
   const chose = await js(win, `({ sel: document.querySelector('#layer-list [aria-selected="true"]').dataset.i, focus: document.activeElement.dataset.i, name: document.getElementById('layer-name').textContent })`);
   if (chose.sel !== '1' || chose.focus !== '1' || !/^Layer 2: /.test(chose.name)) problems.push('Arrow Down in the list did not choose the next layer and keep focus: ' + JSON.stringify(chose));
@@ -840,30 +848,30 @@ async function checkRoundOne(win, root) {
   if (!focusRange) problems.push('the time range lost focus after an arrow step');
 
   // Delete takes a layer off and can be undone.
-  await js(win, `document.querySelector('#layer-list .k-row[data-i="1"]').focus()`);
+  await js(win, `document.querySelector('#layer-list .k-tile[data-i="1"]').focus()`);
   await keyOn(win, '@active', { key: 'Delete' });
-  const gone = await js(win, `({ n: document.querySelectorAll('#layer-list .k-row').length, undo: !document.getElementById('undo-note').hidden, text: document.getElementById('undo-text').textContent })`);
+  const gone = await js(win, `({ n: document.querySelectorAll('#layer-list .k-tile').length, undo: !document.getElementById('undo-note').hidden, text: document.getElementById('undo-text').textContent })`);
   if (gone.n !== 2 || !gone.undo || !/^Removed layer 2, /.test(gone.text)) problems.push('Delete did not take the layer off and offer undo: ' + JSON.stringify(gone));
   await js(win, `document.getElementById('undo').click()`);
-  const back = await js(win, `({ n: document.querySelectorAll('#layer-list .k-row').length, undo: !document.getElementById('undo-note').hidden })`);
+  const back = await js(win, `({ n: document.querySelectorAll('#layer-list .k-tile').length, undo: !document.getElementById('undo-note').hidden })`);
   if (back.n !== 3 || back.undo) problems.push('Undo did not bring the layer back: ' + JSON.stringify(back));
 
   // Two deletes in a row: both can come back, and the note says so.
-  await js(win, `document.querySelector('#layer-list .k-row[data-i="2"]').focus()`);
+  await js(win, `document.querySelector('#layer-list .k-tile[data-i="2"]').focus()`);
   await keyOn(win, '@active', { key: 'Delete' });
-  await js(win, `document.querySelector('#layer-list .k-row[data-i="1"]').focus()`);
+  await js(win, `document.querySelector('#layer-list .k-tile[data-i="1"]').focus()`);
   await keyOn(win, '@active', { key: 'Delete' });
-  const two = await js(win, `({ n: document.querySelectorAll('#layer-list .k-row').length, text: document.getElementById('undo-text').textContent })`);
+  const two = await js(win, `({ n: document.querySelectorAll('#layer-list .k-tile').length, text: document.getElementById('undo-text').textContent })`);
   if (two.n !== 1 || !/2 layers removed so far/.test(two.text)) problems.push('two deletes did not say both are kept: ' + JSON.stringify(two));
   await js(win, `document.getElementById('undo').click()`);
-  const one = await js(win, `({ n: document.querySelectorAll('#layer-list .k-row').length, shown: !document.getElementById('undo-note').hidden, text: document.getElementById('undo-text').textContent })`);
+  const one = await js(win, `({ n: document.querySelectorAll('#layer-list .k-tile').length, shown: !document.getElementById('undo-note').hidden, text: document.getElementById('undo-text').textContent })`);
   if (one.n !== 2 || !one.shown || !/Undo again brings back layer 3/.test(one.text)) problems.push('the first undo did not offer the other: ' + JSON.stringify(one));
   await js(win, `document.getElementById('undo').click()`);
-  const all = await js(win, `({ n: document.querySelectorAll('#layer-list .k-row').length, shown: !document.getElementById('undo-note').hidden })`);
+  const all = await js(win, `({ n: document.querySelectorAll('#layer-list .k-tile').length, shown: !document.getElementById('undo-note').hidden })`);
   if (all.n !== 3 || all.shown) problems.push('the second undo did not bring the layer back: ' + JSON.stringify(all));
 
   // A typed position that would put the layer off the picture is brought back, with a word.
-  await js(win, `document.querySelector('#layer-list .k-row[data-i="0"]').focus()`);
+  await js(win, `document.querySelector('#layer-list .k-tile[data-i="0"]').focus()`);
   await js(win, `(() => { const b = document.getElementById('pos-x'); b.value = '150'; b.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   const off = await js(win, `({ x: Number(document.getElementById('pos-x').value), note: document.getElementById('pos-note').hidden ? '' : document.getElementById('pos-note').textContent })`);
   if (!(off.x < 100 && off.x >= 90) || !/off the picture/.test(off.note)) problems.push('typing 150 across was not adjusted with a word: ' + JSON.stringify(off));
@@ -874,7 +882,7 @@ async function checkRoundOne(win, root) {
   // A TIFF cannot be drawn by this window and says so.
   execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=64x48', '-frames:v', '1', path.join(dir, 'scan.tif')]);
   await dropOnWindow(win, [path.join(dir, 'scan.tif')]);
-  await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 4`);
+  await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 4`);
   const tiff = await js(win, `({ shown: !document.getElementById('preview-note').hidden, text: document.getElementById('preview-note').textContent })`);
   if (!tiff.shown || !/scan\.tif/.test(tiff.text)) problems.push('a TIFF layer showed blank with no word: ' + JSON.stringify(tiff));
 
@@ -903,7 +911,7 @@ async function checkRoundOne(win, root) {
     await js(win, `document.getElementById('replace-base').click()`);
     await waitFor(win, `/other\.mp4/.test(decodeURIComponent(document.getElementById('video').src))`);
   } finally { dialog.showOpenDialog = realOpen; }
-  const swapped = await js(win, `({ n: document.querySelectorAll('#layer-list .k-row').length, ar: document.getElementById('editor').style.getPropertyValue('--frame-ar'), note: document.getElementById('open-note').textContent })`);
+  const swapped = await js(win, `({ n: document.querySelectorAll('#layer-list .k-tile').length, ar: document.getElementById('editor').style.getPropertyValue('--frame-ar'), note: document.getElementById('open-note').textContent })`);
   if (swapped.n !== 4 || Math.abs(Number(swapped.ar) - 160 / 120) > 0.001 || !/^The video underneath is now other\.mp4/.test(swapped.note)) problems.push('changing the video underneath: ' + JSON.stringify(swapped));
 
   // The run: a failure says what happened in plain words and Try again keeps
@@ -914,7 +922,7 @@ async function checkRoundOne(win, root) {
   await dropOnWindow(win, [long]);
   await waitFor(win, `!document.getElementById('editor').hidden`);
   await dropOnWindow(win, [path.join(dir, 'logo.png')]);
-  await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 1`);
+  await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 1`);
   const blocked = path.join(dir, 'no-such-folder', 'made.mp4');
   let asked = 0;
   ipcMain.removeHandler('choose-output');
@@ -965,9 +973,9 @@ async function checkLanguageSwitch(win, root) {
     await dropOnWindow(win, [base]);
     await waitFor(win, `!document.getElementById('editor').hidden`);
     await dropOnWindow(win, [path.join(dir, 'logo.png')]);
-    await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 1`);
+    await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 1`);
     await js(win, `document.getElementById('add-shape').click()`);
-    await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 2`);
+    await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 2`);
     const out = path.join(dir, 'lang-made.mp4');
     ipcMain.handle('choose-output', () => out);
     try {
@@ -977,7 +985,7 @@ async function checkLanguageSwitch(win, root) {
     const read = () => js(win, `(() => ({
       lang: document.documentElement.lang,
       editor: !document.getElementById('editor').hidden,
-      names: [...document.querySelectorAll('#layer-list .k-row-name')].map((n) => n.textContent),
+      names: [...document.querySelectorAll('#layer-list .k-tile-caption')].map((n) => n.textContent),
       state: document.getElementById('run').dataset.state,
       detail: (document.querySelector('#run .k-run-done-detail') || {}).textContent || '',
       reveal: !document.getElementById('reveal').hidden,
@@ -1019,15 +1027,15 @@ async function checkWalkFixes(win, root) {
   await waitFor(win, `!document.getElementById('editor').hidden`);
   for (const f of ['logo.png', twoWords, oneWord]) {
     await dropOnWindow(win, [path.join(dir, f)]);
-    await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === ${['logo.png', twoWords, oneWord].indexOf(f) + 1}`);
+    await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === ${['logo.png', twoWords, oneWord].indexOf(f) + 1}`);
   }
   // Pick the layer with the long two-word name so the This layer panel shows it too.
-  await js(win, `[...document.querySelectorAll('#layer-list .k-row')].find((r) => r.querySelector('.k-row-name').textContent === ${JSON.stringify(twoWords)}).click()`);
+  await js(win, `[...document.querySelectorAll('#layer-list .k-tile')].find((r) => r.querySelector('.k-tile-caption').textContent === ${JSON.stringify(twoWords)}).click()`);
 
   const clipped = (label) => js(win, `(() => {
     const scroller = document.querySelector('.k-studio-main');
     const list = document.getElementById('layer-list');
-    const rows = [...list.querySelectorAll('.k-row')];
+    const rows = [...list.querySelectorAll('.k-tile')];
     const third = rows[rows.length - 1];
     const hints = [...document.querySelectorAll('.k-track .hint')].filter((n) => !n.hidden && n.textContent.trim());
     const help = hints[hints.length - 1];
@@ -1057,14 +1065,14 @@ async function checkWalkFixes(win, root) {
     // The long two-word name breaks between words (the row grows past one line
     // or the name ends in an ellipsis), the one-word name is cut with an
     // ellipsis, and each has its full name as a title.
-    const names = await js(win, `(() => [...document.querySelectorAll('#layer-list .k-row-name')].map((n) => ({ text: n.textContent, title: n.title, cutSide: n.scrollWidth > n.clientWidth + 1, lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight || 20)), ellipsis: getComputedStyle(n).textOverflow, wrap: getComputedStyle(n).whiteSpace, brk: getComputedStyle(n).wordBreak })))()`);
+    const names = await js(win, `(() => [...document.querySelectorAll('#layer-list .k-tile-caption')].map((n) => ({ text: n.textContent, title: n.closest('.k-tile').title, cutSide: n.scrollHeight > n.clientHeight + 1, clamp: getComputedStyle(n).webkitLineClamp, lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight || 20)), ellipsis: getComputedStyle(n).textOverflow, wrap: getComputedStyle(n).whiteSpace, brk: getComputedStyle(n).wordBreak })))()`);
     for (const n of names) {
       if (n.title !== n.text) problems.push(tag + 'a layer name has no full-name title: ' + JSON.stringify(n));
-      if (n.wrap === 'nowrap' || n.brk === 'break-all' || n.ellipsis !== 'ellipsis') problems.push(tag + 'layer name wrapping is wrong: ' + JSON.stringify(n));
+      if (n.wrap === 'nowrap' || n.brk === 'break-all' || n.clamp !== '2') problems.push(tag + 'layer name wrapping is wrong: ' + JSON.stringify(n));
     }
     const mid = await js(win, `(() => {
       // Does any line of the long two-word name end inside a word? Each word's own rects are checked.
-      const n = [...document.querySelectorAll('#layer-list .k-row-name')].find((x) => x.textContent === ${JSON.stringify(twoWords)});
+      const n = [...document.querySelectorAll('#layer-list .k-tile-caption')].find((x) => x.textContent === ${JSON.stringify(twoWords)});
       const tn = n.firstChild; const text = tn.textContent; const split = []; const re = /\S+/g; let m;
       while ((m = re.exec(text))) {
         const r = document.createRange(); r.setStart(tn, m.index); r.setEnd(tn, m.index + m[0].length);
@@ -1089,7 +1097,7 @@ async function checkWalkFixes(win, root) {
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path.join(dir, 'moving.mp4')] });
   try {
     await js(win, `document.getElementById('add-image').click()`);
-    await waitFor(win, `document.querySelectorAll('#layer-list .k-row').length === 4`);
+    await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 4`);
   } finally { dialog.showOpenDialog = realOpen; }
   await js(win, `document.getElementById('error').textContent = ''; document.getElementById('go').click()`);
   await waitFor(win, `document.getElementById('error').textContent !== ''`);

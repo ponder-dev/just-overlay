@@ -1,7 +1,7 @@
 {
   "name": "justoverlay",
   "productName": "Just Overlay",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Put things on top of a video. Images, a second video or a shape, placed where you want and shown when you want, entirely on your own machine.",
   "author": {
     "name": "PonderDev",

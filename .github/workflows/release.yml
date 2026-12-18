@@ -212,6 +212,7 @@ jobs:
             dist/*.tar.gz
             dist/justoverlay.json
           if-no-files-found: error
+          retention-days: 1
 
   # ---------------------------------------------------------------------
   # Only a tag gets this far, and even then it drafts rather than publishes.
