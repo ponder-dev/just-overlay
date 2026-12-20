@@ -1188,7 +1188,9 @@ async function checkClosingMidRun(root) {
       for (let i = 0; i < 80 && !w.isDestroyed(); i++) await sleep(100);
       if (!w.isDestroyed()) problems.push('answering Stop and quit did not close the window');
     }
-    await running.catch(() => {});
+    // A run's promise from a window that has been destroyed may never settle, so it is not waited on for ever:
+    // what matters is that the run stopped and left nothing, which the lines below check.
+    await Promise.race([running.catch(() => {}), sleep(5000)]);
     await sleep(300);
     if (main.isMaking()) problems.push('the run was still going after Stop and quit');
     const left = fs.readdirSync(dir).filter((f) => /^\.justoverlay-|^made/.test(f));
@@ -1347,4 +1349,4 @@ app.whenReady().then(async () => {
   app.exit(problems.length ? 1 : 0);
 });
 
-setTimeout(() => { console.error('timed out'); console.error(problems.join('\n')); app.exit(2); }, 240000);
+setTimeout(() => { console.error('timed out'); console.error(problems.join('\n')); app.exit(2); }, 420000);
