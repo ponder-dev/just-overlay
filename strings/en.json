@@ -27,7 +27,7 @@
   },
   "{name} could not be opened as a video. It may be empty, cut short or not really a video. Try playing it somewhere else; if it will not play there either, get a fresh copy.": {
     "where": [
-      "src/main.cjs:185"
+      "src/main.cjs:179"
     ],
     "context": [
       ": words.t('{name} could not be opened as a video. It may be empty, cut short or not really a video. Try playing it somewhere else; if it will not play there either, get a fresh copy.', { name }));"
@@ -35,7 +35,7 @@
   },
   "{name} could not be read as a picture or a clip. It may be damaged, or not really a picture. Check it opens somewhere else, or leave it out.": {
     "where": [
-      "src/main.cjs:184"
+      "src/main.cjs:178"
     ],
     "context": [
       "? words.t('{name} could not be read as a picture or a clip. It may be damaged, or not really a picture. Check it opens somewhere else, or leave it out.', { name })"
@@ -171,7 +171,7 @@
   },
   "A folder of videos": {
     "where": [
-      "src/main.cjs:459"
+      "src/main.cjs:453"
     ],
     "context": [
       "title: words.t('A folder of videos'),"
@@ -189,7 +189,7 @@
   },
   "A picture to lay on top": {
     "where": [
-      "src/main.cjs:515"
+      "src/main.cjs:509"
     ],
     "context": [
       "title: video ? words.t('A video to lay on top') : words.t('A picture to lay on top'),"
@@ -239,7 +239,7 @@
   },
   "A video is still being made.": {
     "where": [
-      "src/main.cjs:661"
+      "src/main.cjs:655"
     ],
     "context": [
       "message: words.t('A video is still being made.'),"
@@ -247,7 +247,7 @@
   },
   "A video to lay on top": {
     "where": [
-      "src/main.cjs:515"
+      "src/main.cjs:509"
     ],
     "context": [
       "title: video ? words.t('A video to lay on top') : words.t('A picture to lay on top'),"
@@ -819,7 +819,7 @@
   },
   "No place was chosen to save the video. Press Make the video and pick one.": {
     "where": [
-      "src/main.cjs:599"
+      "src/main.cjs:593"
     ],
     "context": [
       "throw new Error(words.t('No place was chosen to save the video. Press Make the video and pick one.'));"
@@ -899,7 +899,7 @@
   },
   "Pictures": {
     "where": [
-      "src/main.cjs:520"
+      "src/main.cjs:514"
     ],
     "context": [
       ": [{ name: words.t('Pictures'), extensions: IMAGE_EXTENSIONS }],"
@@ -987,7 +987,7 @@
   },
   "Something is already being made": {
     "where": [
-      "src/main.cjs:595"
+      "src/main.cjs:589"
     ],
     "context": [
       "if (running) return { ok: false, refused: true, error: words.t('Something is already being made') };"
@@ -1015,7 +1015,7 @@
   },
   "That is one of the files this is reading. Just Overlay never writes over your video or anything you put on it, so pick another name.": {
     "where": [
-      "src/main.cjs:609"
+      "src/main.cjs:603"
     ],
     "context": [
       "throw new Error(words.t('That is one of the files this is reading. Just Overlay never writes over your video or anything you put on it, so pick another name.'));"
@@ -1127,7 +1127,7 @@
   },
   "The video to put things on": {
     "where": [
-      "src/main.cjs:442"
+      "src/main.cjs:436"
     ],
     "context": [
       "title: words.t('The video to put things on'),"
@@ -1175,7 +1175,7 @@
   },
   "There is already a file with that name, and Just Overlay never writes over one. Pick another name.": {
     "where": [
-      "src/main.cjs:612"
+      "src/main.cjs:606"
     ],
     "context": [
       "throw new Error(words.t('There is already a file with that name, and Just Overlay never writes over one. Pick another name.'));"
@@ -1191,7 +1191,7 @@
   },
   "There is no video to put anything on yet": {
     "where": [
-      "src/main.cjs:602"
+      "src/main.cjs:596"
     ],
     "context": [
       "if (!sources.length) throw new Error(words.t('There is no video to put anything on yet'));"
