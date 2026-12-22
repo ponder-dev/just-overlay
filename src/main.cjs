@@ -74,18 +74,12 @@ let lastOpenDir = null;
 
 /* --- the bundled binaries --------------------------------------------- */
 
-function vendorDir() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'ffmpeg')
-    : path.join(__dirname, '..', 'vendor', 'ffmpeg');
-}
-
 // The app must never fall back to a system ffmpeg: someone who downloaded a
 // finished app should not discover it needs a video encoder installing. The
 // command line is the opposite and does fall back, which is why the two share
 // a resolver with a flag rather than each having their own.
 function binary(name) {
-  return binaries.resolve(name, [vendorDir()], false);
+  return binaries.resolve(name, false);
 }
 
 /* --- serving the files to the page ------------------------------------- */

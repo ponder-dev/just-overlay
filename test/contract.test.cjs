@@ -23,12 +23,11 @@ const path = require('node:path');
 
 const CLI = path.join(__dirname, '..', 'src', 'cli.cjs');
 const binaries = require('../src/binaries.cjs');
-const VENDOR = [path.join(__dirname, '..', 'vendor', 'ffmpeg')];
 let FFMPEG;
 let FFPROBE;
 try {
-  FFMPEG = binaries.resolve('ffmpeg', VENDOR);
-  FFPROBE = binaries.resolve('ffprobe', VENDOR);
+  FFMPEG = binaries.resolve('ffmpeg');
+  FFPROBE = binaries.resolve('ffprobe');
 } catch (e) {
   FFMPEG = null;
 }

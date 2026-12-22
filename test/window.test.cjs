@@ -317,7 +317,7 @@ async function checkYourTurn(win, root) {
 
 /* --- the window as a person uses it ------------------------------------ */
 
-const FFMPEG = binaries.resolve('ffmpeg', [path.join(ROOT, 'vendor', 'ffmpeg')]);
+const FFMPEG = binaries.resolve('ffmpeg');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function makeVideo(file, seconds = 2, size = '320x240') {

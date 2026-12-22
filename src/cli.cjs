@@ -32,12 +32,6 @@ const plan = require('./plan.js');
 const engine = require('./engine.cjs');
 const binaries = require('./binaries.cjs');
 
-// Inside a packaged app the extras sit in the app's resources folder (as
-// extraResources put them), not in vendor/. Run that way, by the tool belt or
-// anyone, process.resourcesPath says where; under plain node it is undefined
-// and only vendor/ is looked in.
-const packaged = (name) => (process.resourcesPath ? [path.join(process.resourcesPath, name)] : []);
-const VENDOR = [...packaged('ffmpeg'), path.join(__dirname, '..', 'vendor', 'ffmpeg')];
 const PKG = require('../package.json');
 const VERSION = PKG.version;
 
@@ -890,8 +884,8 @@ async function main(argv) {
   let ffprobe;
   let ffmpeg;
   try {
-    ffprobe = binaries.resolve('ffprobe', VENDOR);
-    ffmpeg = binaries.resolve('ffmpeg', VENDOR);
+    ffprobe = binaries.resolve('ffprobe');
+    ffmpeg = binaries.resolve('ffmpeg');
   } catch (err) {
     throw Object.assign(err, { code: 'no-ffmpeg' });
   }
