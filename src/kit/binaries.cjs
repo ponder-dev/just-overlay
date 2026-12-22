@@ -21,7 +21,6 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
 
 const EXE = process.platform === 'win32' ? '.exe' : '';
 
@@ -47,14 +46,18 @@ function inDir(dir, name) {
   return null;
 }
 
+// PATH, walked here rather than through `where` or `which`: Windows' `where`
+// looks in the current folder first, so an ffmpeg.exe planted beside the
+// files a person works on would run. Only absolute folders count.
 function onPath(name) {
-  try {
-    const found = execFileSync(process.platform === 'win32' ? 'where' : 'which', [name + EXE], { stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString().split('\n')[0].trim();
-    return found || null;
-  } catch (e) {
-    return null;
+  for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
+    if (!dir || !path.isAbsolute(dir)) continue;
+    const full = path.join(dir, name + EXE);
+    try {
+      if (fs.statSync(full).isFile()) return full;
+    } catch (e) { /* not here */ }
   }
+  return null;
 }
 
 /**
