@@ -4,6 +4,7 @@
  *
  *   node scripts/fetch-ffmpeg.mjs             this machine's platform and arch
  *   node scripts/fetch-ffmpeg.mjs --all       every build a release needs
+ *   node scripts/fetch-ffmpeg.mjs --mac       (or --win, --linux) one platform's builds
  *   node scripts/fetch-ffmpeg.mjs --verify    check what is already there, fetch nothing
  *
  * The binaries are 40 to 150MB each, they are not ours to redistribute through
@@ -69,9 +70,16 @@ const LINUX = {
 };
 
 const verifyOnly = process.argv.includes('--verify');
-const wanted = process.argv.includes('--all')
+const flag = (f) => process.argv.includes(f);
+// The Mac app is one universal build, so --mac means both chips.
+const wanted = flag('--all')
   ? [['darwin', 'x64'], ['darwin', 'arm64'], ['win32', 'x64'], ['linux', 'x64']]
-  : [[process.platform, process.arch]];
+  : [
+    ...(flag('--mac') ? [['darwin', 'x64'], ['darwin', 'arm64']] : []),
+    ...(flag('--win') ? [['win32', 'x64']] : []),
+    ...(flag('--linux') ? [['linux', 'x64']] : []),
+  ];
+if (!wanted.length) wanted.push([process.platform, process.arch]);
 
 fs.mkdirSync(vendor, { recursive: true });
 
