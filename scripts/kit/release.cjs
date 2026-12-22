@@ -95,14 +95,24 @@ function releaseFor(tag) {
   return releases().find((r) => r.tag_name === tag) || null;
 }
 
+// By the three numbers; on a tie the plain version ranks above any of its
+// suffixed tags (v1.0.3 > v1.0.3-rehearsal.1), whatever the suffix says.
 function cmpVersion(a, b) {
-  const pa = a.replace(/^v/, '').split(/[.-]/).map((x) => Number(x) || 0);
-  const pb = b.replace(/^v/, '').split(/[.-]/).map((x) => Number(x) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  const split = (v) => {
+    const [main, ...rest] = v.replace(/^v/, '').split('-');
+    return { nums: main.split('.').map((x) => Number(x) || 0), suffix: rest.join('-') };
+  };
+  const pa = split(a), pb = split(b);
+  for (let i = 0; i < Math.max(pa.nums.length, pb.nums.length); i++) {
+    if ((pa.nums[i] || 0) !== (pb.nums[i] || 0)) return (pa.nums[i] || 0) - (pb.nums[i] || 0);
   }
+  if (!pa.suffix !== !pb.suffix) return pa.suffix ? -1 : 1;
   return 0;
 }
+
+// A tag with a word after the version (v1.0.3-rehearsal.x, -beta) is a
+// rehearsal: a prerelease, never latest, never on npm.
+const suffixed = (tag) => /^v\d+\.\d+\.\d+-/.test(tag);
 
 // The published release just before this tag, by version.
 function previousPublished(tag) {
@@ -141,7 +151,10 @@ function draft() {
   const version = pkgOf().version;
   if (!tagFits(TAG, version)) fail(`The tag ${TAG} does not name the version package.json carries (${version}). Bump the version, commit, and tag that commit v${version}.`);
   const r = releaseFor(TAG);
-  if (r && !r.draft) fail(`${TAG} is already published. Rebuilding would replace its assets and reset their download counts. Delete the release first if that is really what you want.`);
+  // Published already (a "Re-run all jobs" after only npm failed): its files
+  // are kept as they are, since replacing one resets its download count, and
+  // the run goes on to npm.
+  if (r && !r.draft) { console.log(`${TAG} is already published: its files are kept, nothing to draft`); return; }
   if (r) { console.log(`${TAG} already has a draft, reusing it`); return; }
   const { title, body } = tagMessage(TAG);
   const notesFile = path.join(ROOT, '.github', 'release-notes.md');
@@ -154,7 +167,7 @@ function draft() {
   if (prev) parts.push(`**Full Changelog**: https://github.com/${REPO}/compare/${prev.tag_name}...${TAG}`);
   const out = path.join(require('node:os').tmpdir(), 'release-notes.md');
   fs.writeFileSync(out, parts.join('\n\n') + '\n');
-  gh(['release', 'create', TAG, '--repo', REPO, '--draft', '--verify-tag', '--title', title, '--notes-file', out]);
+  gh(['release', 'create', TAG, '--repo', REPO, '--draft', '--verify-tag', ...(suffixed(TAG) ? ['--prerelease'] : []), '--title', title, '--notes-file', out]);
   console.log(`drafted ${TAG}: ${title}`);
 }
 
@@ -172,7 +185,7 @@ function handOver(platform, globs) {
   if (!TAG) { console.log('not a tag run: nothing handed over'); return; }
   const r = releaseFor(TAG);
   if (!r) fail(`There is no release for ${TAG} to hand the installers to`);
-  if (!r.draft) fail(`${TAG} is already published; its assets are not replaced`);
+  if (!r.draft) { console.log(`${TAG} is already published: its files are kept, nothing handed over`); return; }
   gh(['release', 'upload', TAG, ...files, '--clobber', '--repo', REPO], { stdio: ['ignore', 'inherit', 'inherit'] });
   console.log(`handed ${files.length} file(s) to the ${TAG} draft`);
 }
@@ -195,38 +208,37 @@ function publish() {
   if (missing.length) fail(`Not on the draft, uploaded and with a size: ${missing.join(', ')}. The draft is left unpublished; rerun the failed jobs.`);
   // A rerun of an older tag's draft after a newer release went out must not
   // take "latest" from it (releases/latest is what the download links serve).
-  const newer = releases().find((x) => !x.draft && !x.prerelease && /^v\d/.test(x.tag_name) && cmpVersion(x.tag_name, TAG) > 0);
+  const newer = suffixed(TAG) ? { tag_name: 'every release (this is a rehearsal tag)' } : releases().find((x) => !x.draft && !x.prerelease && /^v\d/.test(x.tag_name) && cmpVersion(x.tag_name, TAG) > 0);
   gh(['api', '-X', 'PATCH', `repos/${REPO}/releases/${r.id}`, '-F', 'draft=false', '-f', `make_latest=${newer ? 'false' : 'true'}`], { stdio: ['ignore', 'ignore', 'inherit'] });
   console.log(`every file is there; published ${TAG}${newer ? ` (not latest: ${newer.tag_name} is newer)` : ''}`);
 }
 
 function npmReady() {
   const pkg = pkgOf();
-  if (!TAG) { console.error(`a ${EVENT} run, not a tag push: npm gets a dry run only`); console.log('dry-run'); return; }
   // A version npm already has is never published again, here or in a mirror:
   // a rerun after npm went out has nothing to do, and a dry run of it would
-  // only fail on "cannot publish over".
+  // only fail on "cannot publish over". Asked first, so "Run workflow" on a
+  // released tag stays green too.
   const name = process.env.NPM_NAME || pkg.name;
   let have = '';
   try {
     have = execFileSync('npm', ['view', `${name}@${pkg.version}`, 'version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], shell: process.platform === 'win32' }).trim();
   } catch (e) { have = ''; }
   if (have === pkg.version) { console.error(`${name} ${pkg.version} is already on npm`); console.log('already'); return; }
+  const dry = (why) => { console.error(`${why}: npm gets a dry run only`); console.log('dry-run'); };
+  if (!TAG) return dry(`a ${EVENT} run, not a tag push`);
+  if (suffixed(TAG)) return dry(`${TAG} is a rehearsal tag`);
   const home = String((pkg.repository && (pkg.repository.url || pkg.repository)) || '')
     .replace(/^git\+/, '').replace(/\.git$/, '').replace(/^.*github\.com[/:]/, '');
-  if (!home || home.toLowerCase() !== REPO.toLowerCase()) {
-    console.error(`${REPO} is not this tool's own repo (${home || 'package.json names none'}): npm gets a dry run only`);
-    console.log('dry-run');
-    return;
-  }
+  if (!home || home.toLowerCase() !== REPO.toLowerCase()) return dry(`${REPO} is not this tool's own repo (${home || 'package.json names none'})`);
   console.log('publish');
 }
 
-module.exports = { cmpVersion, expand, tagFits, ALWAYS };
+module.exports = { cmpVersion, expand, tagFits, suffixed, ALWAYS };
 if (require.main !== module) return;
 
 const [cmd, ...rest] = process.argv.slice(2);
-if (['draft', 'hand-over', 'publish'].includes(cmd) && !REPO) fail('GITHUB_REPOSITORY is not set: this runs inside the release workflow');
+if (['draft', 'hand-over', 'publish'].includes(cmd) && TAG && !REPO) fail('GITHUB_REPOSITORY is not set: this runs inside the release workflow');
 if (cmd === 'draft') draft();
 else if (cmd === 'hand-over') handOver(rest[0], rest.slice(1));
 else if (cmd === 'publish') publish();

@@ -33,7 +33,7 @@ function runnable(file) {
 }
 
 function fromPath(name) {
-  const dirs = String(process.env.PATH || process.env.Path || '').split(path.delimiter).filter(Boolean);
+  const dirs = String(process.env.PATH || process.env.Path || '').split(path.delimiter).filter((d) => d && path.isAbsolute(d)); // never the current folder
   for (const dir of dirs) {
     const full = path.join(dir, name + EXE);
     if (runnable(full)) return full;

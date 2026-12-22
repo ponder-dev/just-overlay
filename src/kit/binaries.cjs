@@ -35,13 +35,25 @@ function dirsFor(folder, { root, vendor = 'vendor', env = process.env } = {}) {
   return [...new Set(dirs)];
 }
 
+// A file that can run: on mac and linux its execute bit must be set, so an
+// unrunnable copy is passed over for the next one rather than chosen.
+function runnable(full) {
+  try {
+    if (!fs.statSync(full).isFile()) return false;
+    if (process.platform !== 'win32') fs.accessSync(full, fs.constants.X_OK);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 function inDir(dir, name) {
   // Platform first: linux and mac both call themselves x64, so an arch alone
   // can't tell a linux binary from a mac one sitting side by side.
   for (const candidate of [`${name}-${process.platform}-${process.arch}${EXE}`, `${name}-${process.arch}${EXE}`, `${name}${EXE}`,
     path.join(`${process.platform}-${process.arch}`, 'bin', `${name}${EXE}`), path.join('bin', `${name}${EXE}`)]) {
     const full = path.join(dir, candidate);
-    if (fs.existsSync(full)) return full;
+    if (runnable(full)) return full;
   }
   return null;
 }
@@ -53,9 +65,7 @@ function onPath(name) {
   for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
     if (!dir || !path.isAbsolute(dir)) continue;
     const full = path.join(dir, name + EXE);
-    try {
-      if (fs.statSync(full).isFile()) return full;
-    } catch (e) { /* not here */ }
+    if (runnable(full)) return full;
   }
   return null;
 }
