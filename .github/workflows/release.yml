@@ -89,15 +89,15 @@ jobs:
             # script, which is where Electron looks for it, and the test knows
             # to ignore anything starting with a dash when it reads its own
             # arguments.
-            window: xvfb-run --auto-servernum node scripts/electron.cjs --no-sandbox test/window.test.cjs
+            window: xvfb-run --auto-servernum node scripts/kit/electron.cjs --no-sandbox test/window.test.cjs
             # Same two reasons as the window test: no display, no setuid sandbox.
             # Linux packs build/icon.png, so it needs the raster and not the icns.
-            icon: npm run icon:svg && xvfb-run --auto-servernum node scripts/electron.cjs --no-sandbox scripts/icons.cjs
+            icon: npm run icon:svg && xvfb-run --auto-servernum node scripts/kit/electron.cjs --no-sandbox scripts/kit/icons.cjs
           - os: windows-latest
             name: windows
             fetch: --win
             build: npm run dist:win
-            # scripts/electron.cjs clears ELECTRON_RUN_AS_NODE itself, so the
+            # scripts/kit/electron.cjs clears ELECTRON_RUN_AS_NODE itself, so the
             # npm scripts run as they are here, with no `env -u`.
             window: npm run test:window
             icon: npm run icon:svg && npm run icon:raster
@@ -120,6 +120,12 @@ jobs:
       - name: Install
         run: npm ci
 
+      # The universal Mac app holds both chips. npm ci installs only the runner's
+      # own resvg module, so the other one is added here, at the pinned version.
+      - name: The other chip's resvg module (Mac)
+        if: runner.os == 'macOS'
+        run: npm install --no-save --force @resvg/resvg-js-darwin-x64@2.6.2 @resvg/resvg-js-darwin-arm64@2.6.2
+
       # Electron 43 dropped its postinstall: its published package.json has no
       # scripts field at all. So npm ci finishes in seconds, reports success,
       # and downloads none of the 295MB binary. Without this the checkout tests
@@ -129,14 +135,14 @@ jobs:
         run: npx install-electron
 
       # Before the tests, because this is a licence gate before it is a
-      # download. scripts/fetch-ffmpeg.mjs refuses any build configured
+      # download. scripts/kit/fetch-ffmpeg.mjs refuses any build configured
       # --enable-nonfree and any that has no libx264, so nothing below can
       # build against a binary nobody is allowed to redistribute. Files
       # already in the cache are checked the same way and not fetched again.
       - uses: actions/cache@v4
         with:
           path: vendor/ffmpeg
-          key: ffmpeg-${{ matrix.name }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs') }}
+          key: ffmpeg-${{ matrix.name }}-${{ hashFiles('scripts/kit/fetch-ffmpeg.mjs') }}
 
       - name: Fetch ffmpeg, and refuse any build that is not ours to ship
         run: npm run fetch-ffmpeg -- ${{ matrix.fetch }}
@@ -232,13 +238,13 @@ jobs:
       # vendor/ffmpeg in the package, the command line uses the ffmpeg on the
       # PATH, and says how to install it when there is none.
       # Its one postinstall stays: it links the tool's agent skill on a global
-      # install (scripts/link-skill.cjs). No skill, no release.
+      # install (scripts/kit/link-skill.cjs). No skill, no release.
       - name: Shape the package for npm
         run: |
           npm pkg set name=@ponderdev/justoverlay
           npm pkg delete private devDependencies
           # Read with node, not npm pkg get: npm 12 prints that without quotes.
-          test "$(node -p "require('./package.json').scripts.postinstall")" = 'node scripts/link-skill.cjs'
+          test "$(node -p "require('./package.json').scripts.postinstall")" = 'node scripts/kit/link-skill.cjs'
           node src/cli.cjs --version
           npm pack --dry-run 2>&1 | tee pack.txt
           grep -q 'agents/skills/justoverlay/SKILL.md' pack.txt

@@ -63,12 +63,15 @@ test('the download text lives in .github/release-notes.md', () => {
 
 test('each build fetches ffmpeg for its own platform, cached, before the tests', () => {
   const b = job('build');
-  assert.match(b, /key: ffmpeg-\$\{\{ matrix\.name \}\}-\$\{\{ hashFiles\('scripts\/fetch-ffmpeg\.mjs'\) \}\}/);
+  assert.match(b, /key: ffmpeg-\$\{\{ matrix\.name \}\}-\$\{\{ hashFiles\('scripts\/kit\/fetch-ffmpeg\.mjs'\) \}\}/);
   assert.ok(b.indexOf('npm run fetch-ffmpeg') > -1 && b.indexOf('npm run fetch-ffmpeg') < b.indexOf('npm test'));
-  const script = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'fetch-ffmpeg.mjs'), 'utf8');
+  // asked of the fetch script itself: a flag fetches that platform's builds and no other
+  const { wanted } = require('../scripts/kit/fetch-lib.cjs');
+  const fetches = (flag) => [...new Set(wanted([flag], 'none', 'none').map(([p]) => p))].join();
+  const platform = { '--mac': 'darwin', '--linux': 'linux', '--win': 'win32' };
   for (const want of ['--mac', '--linux', '--win']) {
     assert.ok(b.includes('fetch: ' + want), 'a build fetches ' + want);
-    assert.ok(script.includes("flag('" + want + "')"), 'the fetch script knows ' + want);
+    assert.equal(fetches(want), platform[want], want);
   }
 });
 

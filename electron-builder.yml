@@ -26,6 +26,9 @@ files:
 # below, or a mac build would carry 80MB of Windows exe it can never run.
 asar: true
 
+# The SVG drawer is a native module: it has to be a real file to be loaded.
+asarUnpack: "**/node_modules/@resvg/**/*.node"
+
 # No update feed. Downloaded once and left alone, so it must never phone home
 # looking for a newer version.
 publish: null
@@ -55,7 +58,8 @@ mac:
   # appears in both sub-builds. Ours are named by arch and both sub-builds
   # carry the identical set, so take one copy through untouched rather than
   # trying to lipo them into each other.
-  x64ArchFiles: "Contents/Resources/ffmpeg/*"
+  # Both chips' SVG drawers are in both sub-builds too.
+  x64ArchFiles: "Contents/Resources/{ffmpeg/*,app.asar.unpacked/node_modules/@resvg/**}"
   # Unsigned: a Developer ID costs more per year than a free app will make.
   # Users get past Gatekeeper with right-click then Open.
   identity: null

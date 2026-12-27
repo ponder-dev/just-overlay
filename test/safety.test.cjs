@@ -322,7 +322,7 @@ test('neither file can reach a network, which is the whole point of the app', ()
 test('the engine reaches for nothing but node and the decisions next door', () => {
   const text = read('engine.cjs');
   const pulled = [...text.matchAll(/require\((['"])(.*?)\1\)/g)].map((m) => m[2]);
-  assert.deepEqual(pulled.sort(), ['./plan.js', 'node:child_process', 'node:fs', 'node:path']);
+  assert.deepEqual(pulled.sort(), ['./kit/hdr.cjs', './kit/picture.cjs', './kit/svg.cjs', './plan.js', 'node:child_process', 'node:fs', 'node:os', 'node:path']);
 
   // The list above already proves it, and these say what it is for: the whole
   // job has to be drivable from a plain node script, or a command line tool

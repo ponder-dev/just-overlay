@@ -39,9 +39,13 @@
 
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const plan = require('./plan.js');
+const { hdr, canConvert } = require('./kit/hdr.cjs');
+const { picture, graph } = require('./kit/picture.cjs');
+const svg = require('./kit/svg.cjs');
 
 // What this file says to a person goes through plan's words (plan.useWords):
 // English for the command line, the window's language once main hands its
@@ -162,6 +166,9 @@ function positionExpression(overlay, window, anim, base, offset) {
   return expr === String(at) ? expr : `'${expr}'`;
 }
 
+// ffmpeg is given whole paths: it reads "12:30.mp4" as an address otherwise.
+const whole = (file) => (path.isAbsolute(file) ? file : path.resolve(file));
+
 /*
  * PURE. The job and the measurements in, ffmpeg arguments out.
  *
@@ -220,12 +227,15 @@ function buildComposite(job = {}, measurements = {}, opts = {}) {
    * layers by construction rather than by a lookup that could be wrong. A
    * shape has no file, so it takes no input and keeps no index.
    */
-  const inputArgs = ['-i', videoPath];
+  const inputArgs = ['-i', whole(videoPath)];
+  let inputs = 1; // an input can be more than two words
   const inputIndex = [];
-  overlays.forEach((ov) => {
+  overlays.forEach((ov, i) => {
     if (ov && ov.kind !== 'shape' && ov.path) {
-      inputIndex.push(inputArgs.length / 2);
-      inputArgs.push('-i', ov.path);
+      const m = sizes[i] || {};
+      inputIndex.push(inputs++);
+      if (m.animated) inputArgs.push('-stream_loop', '-1');
+      inputArgs.push(...(m.input || ['-i', whole(ov.path)]));
     } else {
       inputIndex.push(-1);
     }
@@ -244,7 +254,15 @@ function buildComposite(job = {}, measurements = {}, opts = {}) {
    * overlays below composite onto a known pixel format rather than onto
    * whatever the decoder happened to produce.
    */
-  F.push(`[0:v]scale=${W}:${H},setsar=1,format=yuv420p[base]`);
+  // A recording of a still screen holds few frames, so a layer timed inside the
+  // stretch would never be drawn: the frames are filled in first.
+  const timed = overlays.some((ov) => {
+    const w = plan.overlayWindow(ov || {}, durationSec);
+    return w.start > 0 || w.end < durationSec;
+  });
+  const base = measurements.video || {};
+  const made = base.hdr ? `${base.hdr.filter},` : '';
+  F.push(`[0:v]${made}${timed ? `fps=${FPS},` : ''}scale=${W}:${H},setsar=1,format=yuv420p[base]`);
   let vcur = 'base';
 
   /*
@@ -265,14 +283,20 @@ function buildComposite(job = {}, measurements = {}, opts = {}) {
     const box = plan.pixelBox(layer, frame, sizes[i]);
 
     if (layer.kind === 'shape') {
-      vcur = pushShape(F, vcur, layer, window, frame, i);
+      vcur = pushShape(F, vcur, layer, window, { frame, colors: colorsOf(base) }, i);
       return;
     }
 
     const src = inputIndex[i];
     if (src < 0) throw new Error(say().t('Layer {n} has no file behind it', { n: i + 1 }));
 
-    if (layer.kind === 'video') {
+    // The stream to read, and what makes it upright, sRGB and not HDR.
+    const m = sizes[i] || {};
+    const filters = [...(m.filters || []), ...(m.hdr ? [m.hdr.filter] : [])];
+    const from = `[${src}:${m.stream || 'v'}]${filters.map((f) => `${f},`).join('')}`;
+
+    // A moving GIF or PNG plays as a clip does, repeating until its time is up.
+    if (layer.kind === 'video' || m.animated || m.apng) {
       /*
        * A clip laid on top of another clip.
        *
@@ -289,9 +313,17 @@ function buildComposite(job = {}, measurements = {}, opts = {}) {
        * note further down: it is deliberate, and it is not silent about it,
        * because validate() raises it as a warning.
        */
+      // ffmpeg cannot seek back in an animated PNG, as -stream_loop would, so
+      // its pictures are kept, at the size they are laid, and repeated here. On
+      // the video's own beat first: the ffmpeg for Linux does not count how long
+      // the last picture shows, and would repeat the rest without ever ending.
+      // One picture over, so the last moment has one too, as a clip's does.
+      const size = `scale=${box.width}:${m.animated || m.apng ? -1 : -2},`;
+      const trim = `trim=0:${secs(window.duration)},`;
       F.push(
-        `[${src}:v]setpts=PTS-STARTPTS,trim=0:${secs(window.duration)},` +
-        `setpts=PTS+${secs(window.start)}/TB,scale=${box.width}:-2,fps=${FPS},format=yuva420p[ov${i}]`
+        `${from}setpts=PTS-STARTPTS,${trim}` +
+        (m.apng ? `${size}fps=${FPS},loop=loop=-1:size=32767,trim=0:${secs(window.duration + 1 / FPS)},` : '') +
+        `setpts=PTS+${secs(window.start)}/TB,${m.apng ? '' : size}fps=${FPS},format=yuva420p[ov${i}]`
       );
     } else {
       /*
@@ -305,7 +337,7 @@ function buildComposite(job = {}, measurements = {}, opts = {}) {
        * it arrived with and asking for a height would be inventing one.
        */
       F.push(
-        `[${src}:v]scale=${box.width}:-1,loop=loop=-1:size=1:start=0,` +
+        `${from}scale=${box.width}:-1,loop=loop=-1:size=1:start=0,` +
         `fps=${FPS},setpts=N/${FPS}/TB,format=yuva420p[ov${i}]`
       );
     }
@@ -448,8 +480,18 @@ function buildComposite(job = {}, measurements = {}, opts = {}) {
  * goes wrong. Use this for an accent, not for everything.
  *
  * A shape that does not move is one step, one drawbox, and none of this cost.
+ *
+ * The boxes are not drawn on the video: drawbox writes its color by the SD
+ * table whatever the video uses, and on 4:2:0 it blends each color sample four
+ * times over, so a see-through box washes out what is under it. Instead the
+ * boxes draw how strong the shape is, black for none to white for all, on a
+ * sheet cut from the video (so it keeps the video's own times). That sheet is
+ * the see-through part of a flat sheet in the shape's color, converted by the
+ * video's own matrix and range, and the two are laid on as a picture is. The
+ * flat color is first laid over the same cut, so that it too has the video's
+ * own times: joined as it is, its own clock would set them.
  */
-function pushShape(F, vcur, layer, window, frame, i) {
+function pushShape(F, vcur, layer, window, { frame, colors }, i) {
   const steps = plan.shapeSteps(layer, window);
   // British spelling on the way in because that is the house spelling, and
   // ffmpeg's own on the way out because that is what the filter is called.
@@ -463,28 +505,64 @@ function pushShape(F, vcur, layer, window, frame, i) {
   const outline = Number(layer.outline);
   const thickness = Number.isFinite(outline) && outline > 0 ? String(Math.round(outline)) : 'fill';
 
-  let label = vcur;
-  steps.forEach((step, s) => {
-    const box = plan.pixelBox(
-      { kind: 'shape', x: step.x, y: step.y, w: step.w, h: step.h },
-      frame,
-      null
-    );
-    const next = steps.length === 1 ? `vov${i}` : `vsh${i}_${s}`;
+  const boxes = steps.map((step) => plan.pixelBox(
+    { kind: 'shape', x: step.x, y: step.y, w: step.w, h: step.h },
+    frame,
+    null
+  ));
+  // The sheets cover only what the shape reaches inside the frame, from an even
+  // pixel to an even pixel so the color samples line up with the video's.
+  const span = (at, size, limit) => {
+    const from = 2 * Math.floor(Math.min(Math.max(0, Math.min(...boxes.map((b) => b[at]))), limit - 2) / 2);
+    const to = Math.min(limit, 2 * Math.ceil(Math.max(...boxes.map((b) => b[at] + b[size])) / 2));
+    return [from, Math.max(2, to - from)];
+  };
+  const [left, width] = span('x', 'width', frame.width);
+  const [top, height] = span('y', 'height', frame.height);
+
+  const drawn = steps.map((step, s) => {
+    const box = boxes[s];
     // Half-open: a step owns its start and not its end, which the next step
     // owns, so no frame is drawn twice. The last step keeps its end, as the
     // window of every other layer does.
     const gate = steps.length === 1 || s === steps.length - 1
       ? `between(t,${secs(step.from)},${secs(step.to)})`
       : `gte(t,${secs(step.from)})*lt(t,${secs(step.to)})`;
-    F.push(
-      `[${label}]drawbox=x=${box.x}:y=${box.y}:w=${box.width}:h=${box.height}:` +
-      `color=${color}@${(step.alpha * strength).toFixed(3)}:t=${thickness}:` +
-      `enable='${gate}'[${next}]`
-    );
-    label = next;
+    const gray = Math.round(255 * Number((step.alpha * strength).toFixed(3))).toString(16).padStart(2, '0');
+    return `drawbox=x=${box.x - left}:y=${box.y - top}:w=${box.width}:h=${box.height}:` +
+      `color=0x${gray}${gray}${gray}:t=${thickness}:enable='${gate}'`;
   });
-  return label;
+  const { matrix, range, tag } = colors;
+  F.push(
+    `[${vcur}]split[under${i}][cut${i}]`,
+    `[cut${i}]crop=${width}:${height}:${left}:${top},split[blank${i}][bed${i}]`,
+    `[blank${i}]lutyuv=y=16,${drawn.join(',')},` +
+    `lutyuv=y='(val-16)*255/219+0.5',extractplanes=y[sha${i}]`,
+    `color=c=${color}:s=${width}x${height},trim=end_frame=1,format=rgb24,` +
+    `scale=out_color_matrix=${matrix}:out_range=${range},format=yuv420p,setparams=colorspace=${tag}:range=${range}[flat${i}]`,
+    `[bed${i}][flat${i}]overlay=eof_action=repeat[shc${i}]`,
+    `[shc${i}][sha${i}]alphamerge[sh${i}]`,
+    `[under${i}][sh${i}]overlay=x=${left}:y=${top}:eof_action=repeat:` +
+    `enable='between(t,${secs(window.start)},${secs(window.end)})'[vov${i}]`
+  );
+  return `vov${i}`;
+}
+
+/*
+ * How the finished video's colors are written. What the file says, else what a
+ * player takes it for: BT.709 for high definition, BT.601 below that.
+ */
+function colorsOf(video) {
+  if (video.hdr) return { matrix: 'bt709', range: 'tv', tag: 'bt709' };
+  const pix = video.pixFmt || '';
+  const rgb = /^(rgb|bgr|gbr|argb|abgr|0rgb|0bgr|pal8)/.test(pix);
+  const named = { bt709: 'bt709', bt470bg: 'bt601', smpte170m: 'bt601', bt2020nc: 'bt2020', bt2020c: 'bt2020', smpte240m: 'smpte240m', fcc: 'fcc' }[video.colorSpace];
+  const hd = video.width >= 1280 || video.height >= 720;
+  return {
+    matrix: rgb ? 'bt601' : named || (hd ? 'bt709' : 'bt601'),
+    range: !rgb && (video.colorRange === 'pc' || /^yuvj/.test(pix)) ? 'pc' : 'tv',
+    tag: (!rgb && named && video.colorSpace) || 'unknown',
+  };
 }
 
 // ---------- reading the files ----------
@@ -525,20 +603,36 @@ function frameRateOf(video) {
   return r > 0 ? Math.min(r, MAX_PLAUSIBLE_FPS) : 30;
 }
 
-/** Degrees a stream is turned on playback: the display matrix, or the older tag. */
-function rotationOf(video) {
-  if (!video) return 0;
-  for (const side of video.side_data_list || []) {
-    if (side && Number.isFinite(Number(side.rotation))) return Math.round(Number(side.rotation));
+const isSvg = (file) => /\.svg$/i.test(String(file));
+const svgOf = (file) => svg.text(fs.readFileSync(file));
+
+/** An SVG by its own measure: no ffmpeg but the one for Windows reads one, so it is drawn to a PNG before the run (drawSvgs). */
+function probeSvg(file) {
+  let shown;
+  try { shown = svg.size(svgOf(file)); } catch (err) {
+    const name = path.basename(file);
+    throw Object.assign(new Error(say().t('The layer {name} could not be read.', { name })), { unreadable: 'layer', file: name });
   }
-  const tag = Number(video.tags && video.tags.rotate);
-  return Number.isFinite(tag) ? Math.round(tag) : 0;
+  return {
+    ...shown, input: ['-i', whole(file)], filters: [], hdr: null, svg: true, still: true, coverArt: false, format: 'svg',
+    animated: false, apng: false, animatedPicture: false, moving: false, duration: 0, fps: 30, hasVideo: true, hasAudio: false,
+  };
+}
+
+/** An SVG as a PNG, as wide as asked but never taller or wider than 8192, straight from the vector. */
+function drawnSvg(file, width) {
+  const source = svgOf(file);
+  const { width: w, height: h } = svg.size(source);
+  return svg.draw(source, Math.min(width, 8192, 8192 * w / h));
 }
 
 async function probeOne(ffprobe, file, asLayer) {
-  const { code, out, err } = await runCapture(ffprobe, [
-    '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file,
-  ]);
+  if (asLayer && isSvg(file)) return probeSvg(file);
+  const real = whole(file);
+  const ask = (more) => runCapture(ffprobe, ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', ...more, real]);
+  // A HEIC's tiles are told apart by their group, which ffprobe before 7.0 cannot show.
+  let { code, out, err } = await ask(['-show_stream_groups']);
+  if (code !== 0) ({ code, out, err } = await ask([]));
   if (code !== 0) {
     // ffprobe's own lines carry a demuxer tag and a memory address
     // ("[mov,mp4,... @ 0x1234] moov atom not found"), which changes every run
@@ -547,7 +641,7 @@ async function probeOne(ffprobe, file, asLayer) {
     const plain = String(err).split('\n').map((l) => l.trim())
       .filter((l) => l && !/^\[[^\]]* @ 0x[0-9a-f]+\]/i.test(l));
     const last = plain.length ? plain[plain.length - 1] : '';
-    const reason = last.startsWith(`${file}: `) ? last.slice(file.length + 2) : last;
+    const reason = last.startsWith(`${real}: `) ? last.slice(real.length + 2) : last;
     const vars = { name: path.basename(file), reason };
     // `unreadable` and `file` say what this was about, so the window can word it
     // for a person in its own language (main does, through words).
@@ -562,13 +656,6 @@ async function probeOne(ffprobe, file, asLayer) {
 
   const fps = frameRateOf(video);
 
-  // ffmpeg turns a phone's portrait clip upright as it decodes it, but ffprobe
-  // reports the stored, sideways size. Swapped here, or the frame would be
-  // measured landscape and the upright picture squashed to fit it.
-  let width = video ? Number(video.width) || 0 : 0;
-  let height = video ? Number(video.height) || 0 : 0;
-  if (Math.abs(rotationOf(video)) % 180 === 90) [width, height] = [height, width];
-
   // A picture is not a video, whatever ffprobe will say about its length: a
   // JPEG is read by the image demuxer and given a duration of a frame, a PNG
   // by a pipe demuxer and given none. Cover art on a sound file is a video
@@ -580,11 +667,28 @@ async function probeOne(ffprobe, file, asLayer) {
   const still = Boolean(video) && !coverArt
     && (/^image2|_pipe$/i.test(formatName.split(',')[0]) || oneFrame);
 
+  // Its size as shown, and how to read it whole and upright: a phone photo is
+  // turned by a tag, and a HEIC is a grid of tiles. A sound file's cover is
+  // measured as it is.
+  const shown = coverArt ? null : picture(real, info);
+  const { input, stream, filters } = shown || {};
+
   return {
-    width,
-    height,
+    width: (shown || video || {}).width || 0,
+    height: (shown || video || {}).height || 0,
+    input,
+    stream,
+    filters,
+    hdr: still ? null : hdr(video),
+    pixFmt: video && video.pix_fmt,
+    colorSpace: video && video.color_space,
+    colorRange: video && video.color_range,
+    animated: /^gif$/i.test(formatName) && Number(video && video.nb_frames) > 1,
+    // Only a PNG that moves is read as this; its count of pictures is not told.
+    apng: /^apng$/i.test(formatName),
     still,
     coverArt,
+    format: formatName,
     // A real stretch of moving picture, as against a picture or a sound file.
     moving: Boolean(video) && !still && !coverArt && (Number(info.format && info.format.duration) || 0) > 0.1,
     // A gif or an apng is a picture that happens to move, and fine as either.
@@ -594,6 +698,35 @@ async function probeOne(ffprobe, file, asLayer) {
     hasVideo: Boolean(video),
     hasAudio: Boolean(audio),
   };
+}
+
+/*
+ * The length of a recording whose file does not say it, as a browser's often
+ * does not: the time of every packet is read, and nothing is decoded. Its rate
+ * is then counted too, where the file only names its clock (1000 a second).
+ */
+async function readThrough(ffprobe, file, video) {
+  const { out } = await runCapture(ffprobe, ['-v', 'error', '-show_entries', 'packet=stream_index,pts_time,duration_time', '-of', 'csv=p=0', whole(file)]);
+  let first = Infinity;
+  let end = 0;
+  let from = Infinity;
+  let to = 0;
+  let pictures = 0;
+  for (const line of out.split('\n')) {
+    const [stream, at, lasts] = line.split(',').map(Number);
+    if (!Number.isFinite(at)) continue;
+    first = Math.min(first, at);
+    end = Math.max(end, at + (lasts > 0 ? lasts : 0));
+    if (stream !== Number(video.stream)) continue;
+    pictures++;
+    from = Math.min(from, at);
+    to = Math.max(to, at);
+  }
+  if (!pictures) return;
+  const gap = pictures > 1 && to > from ? (to - from) / (pictures - 1) : 1 / video.fps;
+  if (video.fps >= MAX_PLAUSIBLE_FPS) video.fps = Math.min(MAX_PLAUSIBLE_FPS, Math.round(1000 / gap) / 1000);
+  video.duration = Math.max(end, to + gap) - first;
+  video.moving = video.duration > 0.1;
 }
 
 /**
@@ -629,6 +762,8 @@ async function probe(bins, job) {
     throw Object.assign(new Error(say().t('{name} is not a video: there is no picture in it. The file underneath has to be a video.', { name })), { code: 'not-a-video' });
   }
 
+  if (!(video.duration > 0) && /matroska/.test(video.format)) await readThrough(ffprobe, j.video, video);
+
   const overlays = [];
   for (const ov of Array.isArray(j.overlays) ? j.overlays : []) {
     if (!ov || ov.kind === 'shape' || !ov.path) {
@@ -642,12 +777,27 @@ async function probe(bins, job) {
     // ffprobe "reads" a file that only looks like an image (a broken JPEG)
     // and reports a 0x0 picture, which ffmpeg then fails on mid-encode.
     if (!(m && m.width > 0 && m.height > 0)) {
-      throw Object.assign(new Error(say().t('The layer {name} has no picture in it that can be read.', { name: path.basename(ov.path) })), { unreadable: 'layer', file: path.basename(ov.path) });
+      throw Object.assign(new Error(say().t('The layer {name} has no picture in it that can be read.', { name: path.basename(ov.path) })), { unreadable: 'layer', file: path.basename(ov.path), noPicture: !m.hasVideo });
     }
     overlays.push(m);
   }
 
+  // An ffmpeg without the two filters leaves HDR as it was, and says so.
+  if (bins.ffmpeg && !(await canConvert(bins.ffmpeg))) {
+    for (const m of [video, ...overlays]) if (m && m.hdr) { m.hdr = null; m.hdrKept = true; }
+  }
+
   return { video, overlays };
+}
+
+/** The arguments for one picture of a file, as a JPEG: small for a clip's layer tile, larger for a picture the page cannot decode. */
+async function frameArgs(ffprobe, file, scale = 'scale=208:-2') {
+  const m = await probeOne(ffprobe, file, true);
+  return [
+    '-hide_banner', '-loglevel', 'error', ...(m.still ? [] : ['-ss', '0.1']), ...m.input,
+    '-filter_complex', graph(m, 0, scale),
+    '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'mjpeg', '-q:v', '5', '-',
+  ];
 }
 
 // ---------- running ffmpeg ----------
@@ -728,6 +878,17 @@ const CASE_BLIND = process.platform === 'darwin' || process.platform === 'win32'
 
 const AUDIO_COPY_FAILURE = /codec not currently supported in container|could not find tag for codec|tag \S+ incompatible with output codec/i;
 
+/** The measurements with every SVG layer drawn into dir at the size it is laid, and read from there. */
+function drawSvgs(job, measurements, dir) {
+  const overlays = (measurements.overlays || []).map((m, i) => {
+    if (!m || !m.svg) return m;
+    const png = path.join(dir, `layer-${i + 1}.png`);
+    fs.writeFileSync(png, drawnSvg(job.overlays[i].path, plan.pixelBox(job.overlays[i], measurements.video, m).width));
+    return { ...m, input: ['-i', whole(png)] };
+  });
+  return { ...measurements, overlays };
+}
+
 async function composite(ffmpegPath, job = {}, measurements = {}, opts = {}, onProgress = () => {}) {
   const out = opts.out;
   if (!out) throw new Error(say().t('Nowhere to save to'));
@@ -770,11 +931,14 @@ async function composite(ffmpegPath, job = {}, measurements = {}, opts = {}, onP
   ctl.part = tmp;
 
   let durationSec = 0;
+  let drawnIn = null;
   try {
+    if ((measurements.overlays || []).some((m) => m && m.svg)) drawnIn = fs.mkdtempSync(path.join(os.tmpdir(), 'justoverlay-'));
+    const measured = drawnIn ? drawSvgs(job, measurements, drawnIn) : measurements;
     const attempt = (audio) => {
-      const built = buildComposite(job, measurements, { ...opts, audio });
+      const built = buildComposite(job, measured, { ...opts, audio });
       durationSec = built.durationSec;
-      return run(ffmpegPath, [...built.args, tmp], {
+      return run(ffmpegPath, [...built.args, whole(tmp)], {
         durationSec: built.durationSec,
         ctl,
         onProgress: (v) => onProgress({ stage: say().t('Laying it on'), progress: v }),
@@ -803,6 +967,8 @@ async function composite(ffmpegPath, job = {}, measurements = {}, opts = {}, onP
     try { fs.unlinkSync(tmp); } catch { /* already gone, or never written */ }
     ctl.part = null;
     throw err;
+  } finally {
+    if (drawnIn) fs.rmSync(drawnIn, { recursive: true, force: true });
   }
   ctl.part = null;
 
@@ -846,6 +1012,8 @@ module.exports = {
   escapeFilterValue,
   positionExpression,
   probe,
+  frameArgs,
+  drawnSvg,
   composite,
   control,
 };

@@ -91,6 +91,11 @@ function words() {
   return planWords;
 }
 
+/** Whether a file, as measured, can be the video underneath: moving pictures with a length. */
+function canLieUnder(video) {
+  return Boolean(video && video.hasVideo && video.duration > 0 && video.width > 0);
+}
+
 /*
  * What a layer can be.
  *
@@ -348,7 +353,7 @@ function frameSize(measurements) {
 function frameRate(measurements) {
   const video = (measurements && measurements.video) || {};
   const fps = num(video.fps, 0);
-  return fps > 0 ? Math.round(fps) : 30;
+  return fps > 0 ? fps : 30;
 }
 
 /** How long the finished picture runs for, which is the base video's length. */
@@ -1256,6 +1261,9 @@ function validate(job, measurements, opts = {}) {
   if (!overlays.length) {
     problems.push({ level: 'error', message: planWords.t('There is nothing to put on top of the video yet.') });
   }
+  const all = [m.video, ...measured];
+  if (all.some((v) => v && v.hdr)) problems.push({ level: 'warning', message: planWords.t('This is HDR video. It is converted to ordinary video.') });
+  if (all.some((v) => v && v.hdrKept)) problems.push({ level: 'warning', message: planWords.t('This is HDR video and this ffmpeg cannot convert it, so its colors will come out wrong.') });
 
   overlays.forEach((o, i) => {
     const n = i + 1;
@@ -1507,6 +1515,7 @@ function validate(job, measurements, opts = {}) {
 const overlayPlan = {
   useWords,
   words,
+  canLieUnder,
   OVERLAY_KINDS,
   DEFAULT_KIND,
   ANIMATIONS,

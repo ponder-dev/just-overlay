@@ -1,5 +1,6 @@
 'use strict';
 process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit's guard records every external open instead
+const { fitCheck } = require('../scripts/kit/window-test.cjs');   // before main: this is what puts the guard in
 
 /*
  * The shared conformance test. BRIDGE is the
@@ -8,7 +9,7 @@ process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit
  *
  * Boots the real window offscreen and checks it renders.
  *
- *   node scripts/electron.cjs test/window.test.cjs [screenshot.png]
+ *   node scripts/kit/electron.cjs test/window.test.cjs [screenshot.png]
  *
  * This layer exists for what nothing else catches, and every check below is
  * here because something got through without it: a policy that blocked its own
@@ -39,8 +40,8 @@ process.on('exit', () => { try { fs.rmSync(profile, { recursive: true, force: tr
 // Set before the require: main opens its own window unless told not to.
 process.env.JUST_TEST_NO_WINDOW = '1';
 const main = require('../src/main.cjs');
-if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in src/kit/window.cjs)');
-const { dress, fitCheck } = require('../src/kit/window.cjs');
+if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in scripts/kit/window-test.cjs)');
+const { dress } = require('../src/kit/window.cjs');
 main.registerHandlers();
 
 const ROOT = path.join(__dirname, '..');
@@ -66,7 +67,7 @@ const BRIDGE = [
   // the tool's own issue page, main reloads the window, and a sibling is opened by id only.
   'language', 'translationMistake', 'openSibling', 'reloadWindow',
   'openSite', 'openLicences', 'revealFile', 'admitDropped', 'fileUrl',
-  'skillText', 'openHowItWorks', 'version', 'folderButton',
+  'skillText', 'openHowItWorks', 'version', 'folderButton', 'videoKinds',
   'pickVideo', 'pickFolder', 'gather', 'pickOverlay', 'probe', 'frameOf', 'chooseOutput',
   'composite', 'cancelComposite', 'onProgress',
   // Your turn in a flow (the kit's, kit/turn.cjs): an object of three functions.
@@ -74,7 +75,7 @@ const BRIDGE = [
 ];
 // Not functions: the version string, and whether this platform needs a
 // Choose a folder button.
-const NOT_FUNCTIONS = ['version', 'folderButton', 'turn'];
+const NOT_FUNCTIONS = ['version', 'folderButton', 'videoKinds', 'turn'];
 
 app.disableHardwareAcceleration();
 app.on('window-all-closed', () => {});
@@ -311,6 +312,254 @@ async function checkYourTurn(win, root) {
     if (!win.isDestroyed()) { await win.loadFile(path.join(RENDERER, 'index.html')); await sleep(500); }
     fs.rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/* --- an iPhone picture as a layer --------------------------------------- */
+
+// A JPEG that says it is to be shown turned a quarter clockwise, as a phone's is.
+function turnedJpeg(file, from) {
+  const tiff = Buffer.from([73, 73, 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 1, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0]);
+  const data = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+  const jpeg = fs.readFileSync(from);
+  fs.writeFileSync(file, Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, data.length + 2]), data, jpeg.subarray(2)]));
+}
+
+// A HEIC is offered by the picker, lies on the stage and in its tile upright,
+// and the video made is the command line's, picture for picture. Only a Mac
+// can write a HEIC to try it with.
+async function checkPhonePicture(win, root) {
+  const dir = fs.mkdtempSync(path.join(root, 'heic-'));
+  const realOpen = dialog.showOpenDialog;
+  let offered = [];
+  dialog.showOpenDialog = async (_w, o) => { offered = o.filters[0].extensions; return { canceled: true, filePaths: [] }; };
+  try {
+    await js(win, `window.justoverlay.pickOverlay('image')`);
+  } finally { dialog.showOpenDialog = realOpen; }
+  for (const ext of ['heic', 'heif']) if (!offered.includes(ext)) problems.push(`the picture picker does not offer .${ext}: ${offered}`);
+  if (process.platform !== 'darwin') return;
+
+  const base = path.join(dir, 'base.mp4');
+  makeVideo(base, 1, '640x480');
+  const flat = path.join(dir, 'flat.jpg');
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=white:s=640x480,drawbox=x=0:y=0:w=640:h=120:color=red:t=fill', '-frames:v', '1', flat]);
+  turnedJpeg(path.join(dir, 'turned.jpg'), flat);
+  const photo = path.join(dir, 'IMG_0002.HEIC');
+  execFileSync('sips', ['-s', 'format', 'heic', path.join(dir, 'turned.jpg'), '--out', photo], { stdio: 'ignore' });
+
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+  await dropOnWindow(win, [base]);
+  await waitFor(win, `!document.getElementById('editor').hidden`);
+  await dropOnWindow(win, [photo]);
+  await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 1 || document.getElementById('error').textContent !== ''`);
+  const loaded = `[...document.querySelectorAll('#layers img, #layer-list .k-tile-pic > img')].filter((i) => i.complete && i.naturalWidth).length === 2`;
+  await waitFor(win, loaded);
+  const got = await js(win, `({ error: document.getElementById('error').textContent, note: document.getElementById('preview-note').hidden,
+    sizes: [...document.querySelectorAll('#layers img, #layer-list .k-tile-pic > img')].map((i) => i.naturalWidth + 'x' + i.naturalHeight) })`);
+  if (got.error || !got.note || got.sizes.join() !== '480x640,480x640') {
+    problems.push('a HEIC layer is not shown upright on the stage and in its tile: ' + JSON.stringify(got));
+    return;
+  }
+  // Upright: the top of the sensor's picture is on the right once turned.
+  const shown = path.join(dir, 'shown.jpg');
+  fs.writeFileSync(shown, Buffer.from(await (await session.defaultSession.fetch(main.mediaUrl(photo))).arrayBuffer()));
+  const rgb = execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', shown, '-vf', 'format=rgb24,scale=4:1:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+  if (!(rgb[1] > 200 && rgb[10] < 80 && rgb[9] > 200)) problems.push('the HEIC shown to the page is not turned upright: ' + [...rgb]);
+  await sameAsCommandLine(win, dir, base, photo, 'a HEIC layer');
+  // Back to the start screen for the checks that follow.
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+}
+
+// The window's export of one picture layer and the command line's, frame by frame.
+async function sameAsCommandLine(win, dir, base, picture, what) {
+  const mine = path.join(dir, 'window.mp4');
+  const theirs = path.join(dir, 'cli.mp4');
+  const job = { video: base, overlays: [{ kind: 'image', path: picture, x: 0.08, y: 0.08, w: 0.3 }], output: { format: 'mp4' } };
+  const made = await js(win, `window.justoverlay.composite(${JSON.stringify(job)}, ${JSON.stringify(mine)})`);
+  if (!made.ok) return problems.push(`${what}: the window did not make the video: ${made.error}`);
+  execFileSync(process.execPath, [path.join(__dirname, '..', 'src', 'cli.cjs'), base, '--image', picture, '--at', '0.08,0.08', '--size', '0.3', '-o', theirs, '--quiet'],
+    { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'ignore', 'pipe'] });
+  const frames = (file) => execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-i', file, '-map', '0:v', '-f', 'framemd5', '-']).toString().split('\n').filter((l) => l && l[0] !== '#').join('\n');
+  if (frames(mine) !== frames(theirs)) problems.push(`${what}: the window's video is not the command line's`);
+}
+
+// An SVG is offered, shown drawn large on the stage, and the video made is the command line's.
+async function checkSvg(win, root) {
+  const dir = fs.mkdtempSync(path.join(root, 'svg-'));
+  const base = path.join(dir, 'base.mp4');
+  makeVideo(base, 1, '320x240');
+  const logo = path.join(dir, 'logo.svg');
+  fs.writeFileSync(logo, '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><circle cx="10" cy="5" r="5" fill="#e00"/></svg>');
+  const realOpen = dialog.showOpenDialog;
+  let offered = [];
+  dialog.showOpenDialog = async (_w, o) => { offered = o.filters[0].extensions; return { canceled: true, filePaths: [] }; };
+  try { await js(win, `window.justoverlay.pickOverlay('image')`); } finally { dialog.showOpenDialog = realOpen; }
+  if (!offered.includes('svg')) problems.push('the picture picker does not offer .svg: ' + offered);
+
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+  await dropOnWindow(win, [base]);
+  await waitFor(win, `!document.getElementById('editor').hidden`);
+  await dropOnWindow(win, [logo]);
+  if (!(await waitFor(win, `[...document.querySelectorAll('#layers img')].some((i) => i.complete && i.naturalWidth === 1600 && i.naturalHeight === 800)`))) {
+    problems.push('an SVG layer was not laid: ' + await js(win, `document.getElementById('error').textContent`));
+  } else await sameAsCommandLine(win, dir, base, logo, 'an SVG layer');
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+}
+
+// An animated PNG (and one named .apng) is offered, moves on the stage, and
+// the video made is the command line's.
+async function checkMovingPng(win, root) {
+  const dir = fs.mkdtempSync(path.join(root, 'apng-'));
+  const base = path.join(dir, 'base.mp4');
+  makeVideo(base, 2, '320x240');
+  const moving = path.join(dir, 'moving.apng');
+  execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=64x64:rate=5:duration=1', '-plays', '0', '-f', 'apng', moving]);
+
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+  await dropOnWindow(win, [base]);
+  await waitFor(win, `!document.getElementById('editor').hidden`);
+  await dropOnWindow(win, [moving]);
+  if (!(await waitFor(win, `[...document.querySelectorAll('#layers img')].some((i) => i.complete && i.naturalWidth === 64)`))) {
+    problems.push('an .apng layer was not laid: ' + await js(win, `document.getElementById('error').textContent`));
+  } else {
+    const at = await js(win, `(() => { const r = document.querySelector('#layers img').getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }; })()`);
+    const seen = new Set();
+    for (let i = 0; i < 12; i++) { seen.add((await win.webContents.capturePage(at)).toBitmap().toString('base64')); await sleep(130); }
+    if (seen.size < 2) problems.push('an animated PNG does not move on the stage');
+    await sameAsCommandLine(win, dir, base, moving, 'an animated PNG layer');
+  }
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+}
+
+// What the command line says about a file it will not lay on, the window says
+// too, word for word.
+async function sameRefusal(win, root, name, make) {
+  const dir = fs.mkdtempSync(path.join(root, 'refusal-'));
+  const base = path.join(dir, 'base.mp4');
+  makeVideo(base, 1);
+  const file = path.join(dir, name);
+  make(file);
+  let theirs = '';
+  try {
+    execFileSync(process.execPath, [path.join(__dirname, '..', 'src', 'cli.cjs'), base, '--image', file, '-o', path.join(dir, 'out.mp4')],
+      { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: ['ignore', 'ignore', 'pipe'] });
+  } catch (err) { theirs = String(err.stderr).trim(); }
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+  await dropOnWindow(win, [base]);
+  await waitFor(win, `!document.getElementById('editor').hidden`);
+  await dropOnWindow(win, [file]);
+  await waitFor(win, `document.getElementById('error').textContent !== ''`);
+  const mine = await js(win, `document.getElementById('error').textContent`);
+  if (!theirs || mine !== theirs) problems.push(`${name}: the window said ${JSON.stringify(mine)}, the command line ${JSON.stringify(theirs)}`);
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+}
+
+// A recording whose file does not say its length, as a browser writes one,
+// opens as the video underneath, can be moved through, and makes what the
+// command line makes.
+async function checkRecording(win, root) {
+  const dir = fs.mkdtempSync(path.join(root, 'recording-'));
+  const base = path.join(dir, 'recording.webm');
+  fs.writeFileSync(base, execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=15:duration=3',
+    '-f', 'lavfi', '-i', 'sine=duration=3', '-c:v', 'libvpx', '-c:a', 'libopus', '-f', 'webm', '-'], { maxBuffer: 1 << 26 }));
+  const logo = path.join(dir, 'logo.png');
+  makePicture(logo);
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+  await dropOnWindow(win, [base]);
+  await waitFor(win, `!document.getElementById('editor').hidden || document.querySelector('#start .k-error').textContent !== ''`);
+  const got = await js(win, `({ open: !document.getElementById('editor').hidden, said: document.querySelector('#start .k-error').textContent, time: document.getElementById('time').textContent })`);
+  if (!got.open || got.time !== '0:00.0 / 0:03.0') {
+    problems.push('a recording with no length did not open with its length: ' + JSON.stringify(got));
+    return;
+  }
+  await js(win, `const s = document.getElementById('scrub'); s.value = '1000'; s.dispatchEvent(new Event('input'))`);
+  if (!(await waitFor(win, `Math.abs(document.getElementById('video').currentTime - 1.5) < 0.1 && !document.getElementById('video').seeking`))) {
+    problems.push('the recording cannot be moved through: the preview is at ' + await js(win, `document.getElementById('video').currentTime`));
+  }
+  await dropOnWindow(win, [logo]);
+  await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 1`);
+  await sameAsCommandLine(win, dir, base, logo, 'a recording with no length');
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+}
+
+// The video underneath is what the engine reads as one, whatever it is called.
+async function checkUnderneath(win, root) {
+  const dir = fs.mkdtempSync(path.join(root, 'under-'));
+  const make = (name, ...args) => { const file = path.join(dir, name); execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args, file]); return file; };
+  const source = (seconds) => ['-f', 'lavfi', '-i', `testsrc2=size=320x240:rate=10:duration=${seconds}`];
+  const clip = ['-pix_fmt', 'yuv420p', '-c:v', 'libx264'];
+  const moving = make('moving.gif', ...source(2));
+  const bare = make('bare', ...source(2), ...clip, '-f', 'mp4');
+  const odd = make('clip.dat', ...source(2), ...clip, '-f', 'matroska');
+  const still = make('still.gif', ...source(1), '-frames:v', '1');
+  const logo = path.join(dir, 'logo.png');
+  makePicture(logo);
+  const fresh = async () => { await win.loadFile(path.join(RENDERER, 'index.html')); await sleep(500); };
+  const drop = async (file) => {
+    await fresh();
+    await dropOnWindow(win, [file]);
+    await waitFor(win, `!document.getElementById('editor').hidden || document.querySelector('#start .k-error').textContent !== ''`);
+    return js(win, `({ open: !document.getElementById('editor').hidden, said: document.querySelector('#start .k-error').textContent })`);
+  };
+  for (const file of [moving, bare, odd]) {
+    const got = await drop(file);
+    if (!got.open) { problems.push(`${path.basename(file)} did not open as the video underneath: ${got.said}`); continue; }
+    await dropOnWindow(win, [logo]);
+    await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 1`);
+    const sub = fs.mkdtempSync(path.join(dir, 'same-'));
+    await sameAsCommandLine(win, sub, file, logo, path.basename(file));
+  }
+  const got = await drop(still);
+  if (got.open || !/^still\.gif is a picture\. Just Overlay lays things/.test(got.said)) problems.push('a one-picture GIF dropped as the video: ' + JSON.stringify(got));
+  // With a video open, a moving GIF is a layer.
+  await drop(bare);
+  await dropOnWindow(win, [moving]);
+  await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 1`);
+  const laid = await js(win, `({ n: document.querySelectorAll('#layer-list .k-tile').length, video: decodeURIComponent(document.getElementById('video').src) })`);
+  if (laid.n !== 1 || !laid.video.endsWith('bare')) problems.push('a moving GIF dropped on an open video: ' + JSON.stringify(laid));
+  await fresh();
+}
+
+// The start screen and the refusal name every kind of video the picker takes,
+// and the start screen still fits the smallest window.
+async function checkKindsNamed(win, root) {
+  const dir = fs.mkdtempSync(path.join(root, 'kinds-'));
+  const real = dialog.showOpenDialog;
+  let taken = [];
+  dialog.showOpenDialog = async (_w, o) => { taken = o.filters[0].extensions; return { canceled: true, filePaths: [] }; };
+  try { await js(win, `window.justoverlay.pickVideo()`); } finally { dialog.showOpenDialog = real; }
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
+  const names = taken.map((e) => (e === 'webm' ? 'WebM' : e.toUpperCase()));
+  const unnamed = (text) => names.filter((n) => !new RegExp(`(^|[ ,])${n}($|[ ,.])`).test(text));
+  const takes = await js(win, `document.querySelector('#start .k-zone-takes').textContent`);
+  if (!names.length || unnamed(takes).length) problems.push(`the start screen does not name ${unnamed(takes)}: ${takes}`);
+  const srt = path.join(dir, 'words.srt');
+  fs.writeFileSync(srt, '1\n00:00:00,000 --> 00:00:01,000\nhi\n');
+  await dropOnWindow(win, [srt]);
+  await waitFor(win, `document.querySelector('#start .k-error').textContent !== ''`);
+  const said = await js(win, `document.querySelector('#start .k-error').textContent`);
+  if (unnamed(said).length) problems.push(`the refusal does not name ${unnamed(said)}: ${said}`);
+
+  const [w0, h0] = win.getContentSize();
+  win.setContentSize(main.WINDOW_OPTIONS.minWidth, main.WINDOW_OPTIONS.minHeight);
+  await sleep(600);
+  const fit = await js(win, `(() => { const p = document.querySelector('#start .k-zone-takes'); const e = document.querySelector('#start .k-error');
+    const r = (document.querySelector('#start .k-skill') || e).getBoundingClientRect(); return { wide: p.scrollWidth - p.clientWidth, sideways: document.documentElement.scrollWidth - innerWidth, below: Math.round(r.bottom - document.querySelector('.k-foot, footer').getBoundingClientRect().top) }; })()`);
+  if (fit.wide > 1 || fit.sideways > 1 || fit.below > 0) problems.push('the start screen with its kinds named does not fit the smallest window: ' + JSON.stringify(fit));
+  if (process.env.SHOTS_DIR) fs.writeFileSync(path.join(process.env.SHOTS_DIR, 'start-smallest.png'), (await win.webContents.capturePage()).toPNG());
+  win.setContentSize(w0, h0);
+  await win.loadFile(path.join(RENDERER, 'index.html'));
+  await sleep(500);
 }
 
 /* --- the window --------------------------------------------------------- */
@@ -771,16 +1020,11 @@ async function checkRoundOne(win, root) {
   const fmt = await js(win, `document.getElementById('format').value`);
   if (fmt !== 'mp4') problems.push('Save it as opened on ' + fmt);
 
-  // A drop of a picture, an iPhone picture and a song: the good one is laid,
-  // and the others are named, each with why.
+  // A drop of a picture and a song: the good one is laid, and the other is
+  // named with why.
   makePicture(path.join(dir, 'logo.png'));
-  fs.writeFileSync(path.join(dir, 'IMG_0001.HEIC'), 'x');
   await dropOnWindow(win, [path.join(dir, 'logo.png')]);
   await waitFor(win, `document.querySelectorAll('#layer-list .k-tile').length === 1`);
-  await dropOnWindow(win, [path.join(dir, 'IMG_0001.HEIC')]);
-  await waitFor(win, `document.getElementById('error').textContent !== ''`);
-  const heic = await js(win, `document.getElementById('error').textContent`);
-  if (!/^IMG_0001\.HEIC is an iPhone picture/.test(heic)) problems.push('a HEIC dropped on the studio said: ' + heic);
   await dropOnWindow(win, [path.join(dir, 'song.mp3')]);
   await waitFor(win, `/song\.mp3/.test(document.getElementById('error').textContent)`);
   const song = await js(win, `document.getElementById('error').textContent`);
@@ -1334,6 +1578,15 @@ app.whenReady().then(async () => {
     await checkFolderDrop(win, footage);
     await checkEditor(win);
     try { await checkRoundOne(win, footage); } catch (err) { problems.push('round one stopped: ' + err.message); }
+    try { await checkPhonePicture(win, footage); } catch (err) { problems.push('iPhone picture check stopped: ' + err.message); }
+    try { await checkSvg(win, footage); } catch (err) { problems.push('SVG check stopped: ' + err.message); }
+    try { await checkMovingPng(win, footage); } catch (err) { problems.push('animated PNG check stopped: ' + err.message); }
+    try {
+      await sameRefusal(win, footage, 'voice.mp4', makeSound);
+    } catch (err) { problems.push('refusal check stopped: ' + err.message); }
+    try { await checkRecording(win, footage); } catch (err) { problems.push('recording check stopped: ' + err.message); }
+    try { await checkUnderneath(win, footage); } catch (err) { problems.push('video underneath check stopped: ' + err.message); }
+    try { await checkKindsNamed(win, footage); } catch (err) { problems.push('kinds check stopped: ' + err.message); }
     try { await checkWalkFixes(win, footage); } catch (err) { problems.push('walk fix check stopped: ' + err.message); }
     try { await checkLanguageSwitch(win, footage); } catch (err) { problems.push('language check stopped: ' + err.message); }
     try { await checkClosingMidRun(footage); } catch (err) { problems.push('closing check stopped: ' + err.message); }
@@ -1347,6 +1600,7 @@ app.whenReady().then(async () => {
     ? 'PROBLEMS:\n  ' + problems.join('\n  ')
     : 'window ok: ' + JSON.stringify(checks));
   app.exit(problems.length ? 1 : 0);
-});
+// A check that throws still closes its window and Electron, at once.
+}).catch((err) => { console.error(err); app.exit(1); });
 
 setTimeout(() => { console.error('timed out'); console.error(problems.join('\n')); app.exit(2); }, 420000);

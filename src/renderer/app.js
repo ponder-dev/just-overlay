@@ -1084,7 +1084,7 @@ const start = Kit.start(el('start'), {
   icon: 'layers',
   say: t('Drop a video or a folder here'),
   choose: t('Choose a video'),
-  takes: t('MP4, MOV, M4V, MKV, WebM or AVI. A folder opens the first video in it. Then lay pictures, clips or shapes on top.'),
+  takes: t('{kinds}. A folder opens the first video in it. Then lay pictures, clips or shapes on top.', { kinds: videoKinds('disjunction') }),
   onChoose: () => browse(),
   // Windows and Linux pickers take files or folders, never both in one, so
   // there a folder has a button of its own. A Mac's picker takes either.
@@ -1162,13 +1162,33 @@ async function browseFolder() {
    turned into the one video this tool works on. Several, or a folder with
    several in it, open the first in the order a file browser lists them, and
    the others are named as left alone, so nothing is quietly dropped. */
+// The kinds of video the picker takes, listed as the window's language lists.
+function videoKinds(type) {
+  const names = bridge.videoKinds.map((e) => (e === 'webm' ? 'WebM' : e.toUpperCase()));
+  return new Intl.ListFormat(Kit.lang === 'en' ? 'en-GB' : Kit.lang, { style: 'long', type }).format(names);
+}
+
 /* Why a file cannot be the video underneath, said about that file. */
 function baseRefusal(file) {
   if (file.kind === 'picture') {
     return t('{name} is a picture. Just Overlay lays things on top of a video, so choose a video here; pictures go on top of it afterwards.', { name: file.name });
   }
   if (file.kind === 'sound') return t('{name} is a sound file, not a video. Choose a video to lay things on.', { name: file.name });
-  return t('{name} is not a kind of video Just Overlay opens. It takes MP4, MOV, M4V, MKV, WebM and AVI.', { name: file.name });
+  return t('{name} is not a kind of video Just Overlay opens. It takes {kinds}.', { name: file.name, kinds: videoKinds('conjunction') });
+}
+
+/* The videos among what was chosen. A file whose name does not say it is one
+   is read, as the command line reads it, and the first that can be is taken. */
+async function videosIn(files) {
+  const named = files.filter((f) => f.kind === 'video');
+  if (named.length) return named;
+  for (const file of files) {
+    try {
+      const read = await bridge.probe({ video: file.path, overlays: [] });
+      if (plan.canLieUnder(read.video)) return [file];
+    } catch (err) { /* not a video: said by what its name is */ }
+  }
+  return [];
 }
 
 async function intake(paths) {
@@ -1180,7 +1200,7 @@ async function intake(paths) {
       ? t('There are no videos in that folder.')
       : t('That could not be found.'));
   }
-  const videos = found.files.filter((f) => f.kind === 'video');
+  const videos = await videosIn(found.files);
   if (!videos.length) return start.error(baseRefusal(found.files[0]));
   const [first] = videos;
   const others = found.files.length - videos.length;
@@ -1247,7 +1267,7 @@ async function replaceBase() {
   if (!paths || !paths.length) return;
   try {
     const found = await bridge.gather(paths, 'video');
-    const videos = found.files.filter((f) => f.kind === 'video');
+    const videos = await videosIn(found.files);
     if (!videos.length) {
       return complain(found.files.length ? baseRefusal(found.files[0]) : t('That could not be found.'));
     }
@@ -1366,12 +1386,10 @@ el('clear').addEventListener('blur', clearAgain);
    start screen, a video (or a folder, which opens the first video in it); with
    a video open, things to lay on top (a folder of pictures and clips lays all
    of them). */
-const VIDEO_SUFFIX = /\.(mp4|mov|m4v|mkv|webm|avi)$/i;
 
 /* Files dropped on the studio that cannot be laid on, each named with why. */
 function leftOut(skipped) {
   return (skipped || []).map((f) => {
-    if (f.ext === 'heic' || f.ext === 'heif') return t('{name} is an iPhone picture (HEIC) this window cannot lay on. Export it as a JPG or PNG first.', { name: f.name });
     if (f.kind === 'sound') return t('{name} is a sound file; only pictures and clips go on top.', { name: f.name });
     return t('{name} is not a picture or a clip Just Overlay can lay on a video.', { name: f.name });
   }).join(' ');
@@ -1399,7 +1417,7 @@ Kit.veil({
           ? t('There are no pictures or clips in that folder to lay on the video.')
           : t('That could not be found.'));
       }
-      await addPaths('image', found.files.map((f) => ({ kind: VIDEO_SUFFIX.test(f.path) ? 'video' : 'image', path: f.path })), left);
+      await addPaths('image', found.files.map((f) => ({ kind: f.kind === 'video' ? 'video' : 'image', path: f.path })), left);
     } catch (err) { complain(err); }
   },
 });

@@ -29,6 +29,8 @@ function run(args, opts = {}) {
   const r = spawnSync(process.execPath, [CLI, ...args], {
     encoding: 'utf8',
     input: opts.input || '',
+    cwd: opts.cwd,
+    env: opts.env,
   });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
@@ -420,4 +422,39 @@ test('a composition with no output object, with -o, is built and not a TypeError
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('an SVG logo is laid on a video, sharp at the size it is laid at', () => {
+  const dir = sandbox();
+  const ffmpeg = require('../src/binaries.cjs').resolve('ffmpeg');
+  spawnSync(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=640x360:d=1:r=10', '-pix_fmt', 'yuv420p', path.join(dir, 'v.mp4')]);
+  // Eight pixels wide by its own word: white on the left, a see-through right half.
+  fs.writeFileSync(path.join(dir, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="4"><rect width="4" height="4" fill="#fff"/></svg>');
+  const tmp = path.join(dir, 'tmp');
+  fs.mkdirSync(tmp);
+  const r = run(['v.mp4', '--image', 'logo.svg', '--at', '0,0', '--size', '0.5', '-o', 'out.mp4'], { cwd: dir, env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp } });
+  assert.equal(r.code, 0, r.err);
+  const row = spawnSync(ffmpeg, ['-v', 'error', '-ss', '0.5', '-i', path.join(dir, 'out.mp4'), '-frames:v', '1', '-vf', 'format=gray,crop=640:1:0:80', '-f', 'rawvideo', '-'], { encoding: 'buffer' }).stdout;
+  assert.equal(row.length, 640);
+  assert.ok(row[20] > 220 && row[150] > 220, `white where the logo is: ${row[20]}, ${row[150]}`);
+  assert.ok(row[170] < 40 && row[300] < 40 && row[500] < 40, `the video where it is not: ${row[170]}, ${row[300]}, ${row[500]}`);
+  // Blown up from 8 pixels, the edge would be a slope of about 40.
+  assert.ok(row[154] > 200 && row[165] < 55, `a sharp edge at 160: ${row[154]}, ${row[165]}`);
+  assert.deepEqual(fs.readdirSync(tmp), [], 'the drawn picture is gone again');
+});
+
+test('a name with a colon is a file, not an address', { skip: process.platform === 'win32' }, () => {
+  const dir = sandbox();
+  const binaries = require('../src/binaries.cjs');
+  const made = spawnSync(binaries.resolve('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'color=s=64x64:d=1:r=10', '-pix_fmt', 'yuv420p', path.join(dir, '12:30 meeting.mp4')]);
+  assert.equal(made.status, 0);
+  spawnSync(binaries.resolve('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=32x32', '-frames:v', '1', path.join(dir, 'a:b.png')]);
+  const r = run(['12:30 meeting.mp4', '--image', 'a:b.png'], { cwd: dir });
+  assert.equal(r.code, 0, r.err);
+  assert.ok(fs.existsSync(path.join(dir, '12:30 meeting-overlay.mp4')));
+});
+
+test('a folder or picker takes the same videos as every other Just tool', () => {
+  const { describe } = require('../src/cli.cjs');
+  assert.deepEqual(describe().accepts.extensions, require('../src/kit/scan.cjs').VIDEO);
 });

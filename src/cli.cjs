@@ -31,14 +31,11 @@ const path = require('node:path');
 const plan = require('./plan.js');
 const engine = require('./engine.cjs');
 const binaries = require('./binaries.cjs');
+const { CASE_BLIND, oneOf, samePath } = require('./kit/options.cjs');
+const { VIDEO } = require('./kit/scan.cjs');
 
 const PKG = require('../package.json');
 const VERSION = PKG.version;
-
-// mac and windows treat two names differing only by case as the same file, so
-// the overwrite guard has to as well, or it will wave through CLIP.MP4 as a
-// place to write over clip.mp4.
-const CASE_BLIND = process.platform === 'darwin' || process.platform === 'win32';
 
 /* --- reading what plan.js offers --------------------------------------- */
 
@@ -52,8 +49,8 @@ const SLIDES = Object.keys(plan.SLIDE_DIRECTIONS);
 // What goes in. The command line itself filters nothing by extension: ffmpeg
 // is asked, and a file it cannot read is refused by name. These are the ones
 // the window's pickers offer, which is what --describe can honestly promise.
-const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi'];
-const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.bmp', '.tif', '.tiff'];
+const VIDEO_EXTENSIONS = VIDEO;
+const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.bmp', '.tif', '.tiff', '.heic', '.heif', '.apng', '.svg'];
 
 /*
  * Every option, once. --help is printed from this and --describe is built from
@@ -345,12 +342,6 @@ function parseNumbers(flag, text, howMany) {
   return values;
 }
 
-function oneOf(what, value, allowed) {
-  const found = allowed.find((a) => a.toLowerCase() === String(value).toLowerCase());
-  if (!found) throw new UsageError(`${what} ${value}: pick one of ${allowed.join(', ')}.`);
-  return found;
-}
-
 function parseArgs(argv) {
   const parsed = {
     video: null, overlays: [], format: undefined, output: null,
@@ -417,7 +408,7 @@ function parseArgs(argv) {
       // --out as well, because Just Fits spells it that way and a script that
       // drives both should not have to remember which is which.
       case '-o': case '--output': case '--out': parsed.output = pathValue(true); break;
-      case '--format': parsed.format = oneOf('--format', value(), FORMATS); break;
+      case '--format': parsed.format = oneOf('--format', value(), FORMATS, UsageError); break;
 
       /* --- naming a layer --- */
       case '--image': addLayer('image', pathValue(false)); break;
@@ -450,9 +441,9 @@ function parseArgs(argv) {
       }
       case '--from': { const target = describes('--from'); target.start = parseTime(value()); break; }
       case '--until': { const target = describes('--until'); target.end = parseTime(value()); break; }
-      case '--arrive': { const target = describes('--arrive'); target.animIn = oneOf('--arrive', value(), ANIMATIONS); break; }
-      case '--depart': { const target = describes('--depart'); target.animOut = oneOf('--depart', value(), ANIMATIONS); break; }
-      case '--slide-from': { const target = describes('--slide-from'); target.slideFrom = oneOf('--slide-from', value(), SLIDES); break; }
+      case '--arrive': { const target = describes('--arrive'); target.animIn = oneOf('--arrive', value(), ANIMATIONS, UsageError); break; }
+      case '--depart': { const target = describes('--depart'); target.animOut = oneOf('--depart', value(), ANIMATIONS, UsageError); break; }
+      case '--slide-from': { const target = describes('--slide-from'); target.slideFrom = oneOf('--slide-from', value(), SLIDES, UsageError); break; }
       case '--opacity': {
         const target = describes('--opacity');
         const [o] = parseNumbers('--opacity', value(), [1]);
@@ -623,12 +614,6 @@ async function buildJob(parsed) {
 }
 
 /* --- refusing to clobber ------------------------------------------------ */
-
-function samePath(a, b) {
-  const left = path.resolve(a);
-  const right = path.resolve(b);
-  return CASE_BLIND ? left.toLowerCase() === right.toLowerCase() : left === right;
-}
 
 /*
  * The third of the three places this is enforced: plan.js decides the name,
@@ -891,7 +876,7 @@ async function main(argv) {
   }
   let measurements;
   try {
-    measurements = await engine.probe({ ffprobe }, job);
+    measurements = await engine.probe({ ffprobe, ffmpeg }, job);
   } catch (err) {
     throw Object.assign(err, { code: err.code === 'not-a-video' ? 'not-a-video' : 'unreadable' });
   }
@@ -900,7 +885,7 @@ async function main(argv) {
   // has nothing for a layer to be timed against. Said here, in words, rather
   // than left to the engine, whose refusal is about measuring.
   const base = measurements.video || {};
-  if (!base.hasVideo || !(base.duration > 0) || !(base.width > 0)) {
+  if (!plan.canLieUnder(base)) {
     const what = base.hasVideo ? (base.coverArt ? 'a sound file with a picture attached, not a video' : 'a still picture, with no length to put anything on') : 'not a video: there is no picture in it';
     throw Object.assign(new Error(`${path.basename(job.video)} is ${what}. The file underneath has to be a video. A picture goes on top, with --image.`), { code: 'not-a-video' });
   }
@@ -924,7 +909,7 @@ async function main(argv) {
     // Adding it back here shows the command somebody could actually paste.
     const { args, durationSec } = engine.buildComposite(job, measurements, { lossless: parsed.lossless });
     const layers = layerTable(job, measurements, durationSec);
-    const command = [ffmpeg, ...args, out];
+    const command = [ffmpeg, ...args, path.resolve(out)];
     if (report.on) {
       report.result({ dryRun: true, ...common, durationSec: Number(durationSec.toFixed(3)), layers, command, notes });
     } else {

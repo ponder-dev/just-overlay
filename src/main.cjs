@@ -9,9 +9,8 @@
  * src/cli.cjs is a wrapper rather than a second app.
  *
  * The shell around that is shared across the family: lifecycle, window
- * options, the licences window, reveal, open-site and the media scheme are the
- * same in every tool in this family, and a change to any of them here is drift
- * rather than a decision. What is Just Overlay's own is the six handlers under
+ * options, reveal and open-site are the same in every tool in this family, and
+ * a change to any of them here is drift rather than a decision. What is Just Overlay's own is the six handlers under
  * the marked heading, and MEDIA_TYPES, which carries pictures because half of
  * what this tool opens is a picture.
  *
@@ -21,16 +20,17 @@
  * ponderdev.com, from one hardcoded handler that takes no arguments.
  */
 
-const { app, BrowserWindow, screen, ipcMain, dialog, shell, protocol, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 // The frame: a dark title bar of the app's own on Windows and Linux, the traffic lights on a Mac.
-const { frame, dress } = require('./kit/window.cjs');
+const { frame, dress, fitToScreen, openLicences } = require('./kit/window.cjs');
+// The one scheme the page may read chosen files through, and the wall around it.
+const { chosenFiles } = require('./kit/chosen.cjs');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
-const { Readable } = require('node:stream');
 
 const engine = require('./engine.cjs');
-const { scan } = require('./kit/scan.cjs');
+const { VIDEO, scan } = require('./kit/scan.cjs');
 const plan = require('./plan.js');
 const binaries = require('./binaries.cjs');
 
@@ -63,7 +63,6 @@ plan.useWords(words);
 family({ ipcMain, shell });
 
 let win = null;
-let licenceWindow = null;
 let running = null;
 // The flow the window was opened for, if any (set in registerHandlers, before the first window).
 let beltTurn = null;
@@ -84,20 +83,7 @@ function binary(name) {
 
 /* --- serving the files to the page ------------------------------------- */
 
-/*
- * The page is loaded from disk and has to show what the person using the app
- * picked, so something has to bridge the two. The tempting shortcut is
- * webSecurity: false, which lets any page read any file and is not a shortcut,
- * it is turning the wall off. Instead there is one scheme, and it serves
- * exactly the files that were chosen in the file dialog or dropped on the
- * window.
- *
- * The allowlist is the whole point. A protocol handler that will stream any
- * absolute path is a file read primitive dressed up as a convenience, so this
- * one resolves symlinks at both ends and refuses anything it was not handed.
- */
 const MEDIA_SCHEME = 'justoverlay-media';
-const allowed = new Set();
 // What this app wrote itself, which the page may ask to see in the folder but
 // which the media scheme does not serve.
 const made = new Set();
@@ -105,15 +91,6 @@ const made = new Set();
 function realOrNull(p) {
   try { return fs.realpathSync(path.resolve(p)); } catch (err) { return null; }
 }
-
-// Registered before the app is ready, which is the only time this can happen.
-// standard so relative URLs and origins behave, secure so the page is not
-// downgraded to mixed content, supportFetchAPI and stream so a <video> or an
-// <audio> can ask for byte ranges and seek.
-protocol.registerSchemesAsPrivileged([{
-  scheme: MEDIA_SCHEME,
-  privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true },
-}]);
 
 /*
  * What the page is allowed to be shown, and as what.
@@ -131,7 +108,7 @@ protocol.registerSchemesAsPrivileged([{
 const MEDIA_TYPES = {
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime',
   '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.png': 'image/png', '.apng': 'image/apng', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif',
   '.bmp': 'image/bmp', '.tif': 'image/tiff', '.tiff': 'image/tiff',
 };
@@ -139,8 +116,8 @@ const MEDIA_TYPES = {
 // What each picker offers. Kept beside the table above, because a format the
 // dialog will hand over and the scheme will not serve is a file that opens and
 // then shows as a blank rectangle.
-const VIDEO_EXTENSIONS = ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi'];
-const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'tif', 'tiff'];
+const VIDEO_EXTENSIONS = VIDEO.map((e) => e.slice(1));
+const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'apng', 'svg'];
 
 // What a file is by its name, so the window can say "that is a picture" or
 // "that is a sound" instead of failing on it later.
@@ -148,22 +125,50 @@ const AUDIO_EXTENSIONS = ['mp3', 'wav', 'flac', 'aac', 'm4a', 'ogg', 'oga', 'opu
 function kindOf(file) {
   const ext = path.extname(file).slice(1).toLowerCase();
   if (VIDEO_EXTENSIONS.includes(ext)) return 'video';
-  if (IMAGE_EXTENSIONS.includes(ext) || ['heic', 'heif', 'svg'].includes(ext)) return 'picture';
+  if (IMAGE_EXTENSIONS.includes(ext)) return 'picture';
   if (AUDIO_EXTENSIONS.includes(ext)) return 'sound';
   return 'other';
 }
 
-/** Add picked files to the set the media scheme will serve. */
-function allowMedia(paths) {
-  for (const p of paths) {
-    try {
-      allowed.add(fs.realpathSync(path.resolve(p)));
-    } catch (err) {
-      // A file that cannot be resolved cannot be served either, so there is
-      // nothing to record and nothing to report here.
+// Made here, as main loads: a scheme can only be registered before the app is ready.
+const { allowed, allowMedia, admit, requireAllowed, mediaUrl, serveMedia } = chosenFiles({
+  scheme: MEDIA_SCHEME,
+  types: MEDIA_TYPES,
+  words,
+  clipboard: true, // only Copy skill's clipboard write
+  // A folder can be in the set (a dropped or chosen folder is), but only
+  // files are ever served out of it.
+  answer: async (file) => {
+    const stat = await fsp.stat(file);
+    if (!stat.isFile()) return new Response('Not a file', { status: 403 });
+    // An SVG is shown as the engine draws it for the video, not as the page would.
+    if (/\.svg$/i.test(file)) {
+      try {
+        return new Response(engine.drawnSvg(file, 1600), { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } });
+      } catch (err) { return new Response('Not a picture that can be read', { status: 415 }); }
     }
-  }
-  return paths;
+    if (!/\.hei[cf]$/i.test(file)) return null;
+    // The page cannot decode a HEIC, so it is shown the engine's JPEG of it,
+    // whole and upright, as the finished video has it.
+    const key = `${file}\n${stat.mtimeMs}\n${stat.size}`;
+    if (!decoded.has(key)) decoded.set(key, jpegOf(file, "scale='min(1600,iw)':-2"));
+    const jpeg = await decoded.get(key);
+    return jpeg.length
+      ? new Response(jpeg, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' } })
+      : new Response('Not a picture that can be read', { status: 415 });
+  },
+});
+const decoded = new Map();
+
+// One picture of a file, made by ffmpeg; empty when it cannot be read.
+async function jpegOf(file, scale) {
+  const args = await engine.frameArgs(binary('ffprobe'), file, scale).catch(() => null);
+  if (!args) return Buffer.alloc(0);
+  return new Promise((resolve) => {
+    require('node:child_process').execFile(binary('ffmpeg'), args, { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024, timeout: 20000 }, (err, out) => {
+      resolve(!err && out ? out : Buffer.alloc(0));
+    });
+  });
 }
 
 /*
@@ -172,96 +177,12 @@ function allowMedia(paths) {
  * this instead, which says what to try. Anything else passes on as it is.
  */
 function friendlyError(err) {
-  if (!err || !err.unreadable) return err;
+  // A file with no picture stream at all is not damaged: it is said as it is.
+  if (!err || !err.unreadable || err.noPicture) return err;
   const name = err.file;
   return new Error(err.unreadable === 'layer'
     ? words.t('{name} could not be read as a picture or a clip. It may be damaged, or not really a picture. Check it opens somewhere else, or leave it out.', { name })
     : words.t('{name} could not be opened as a video. It may be empty, cut short or not really a video. Try playing it somewhere else; if it will not play there either, get a fresh copy.', { name }));
-}
-
-/** Throws unless every path came out of the file dialog or a drop. */
-function requireAllowed(paths) {
-  for (const p of paths) {
-    let real;
-    try {
-      real = fs.realpathSync(path.resolve(p));
-    } catch (err) {
-      throw new Error(words.t('Cannot read {name}', { name: path.basename(String(p)) }));
-    }
-    if (!allowed.has(real)) throw new Error(words.t('That file was not one you chose, so it will not be opened'));
-  }
-}
-
-function mediaUrl(file) {
-  // Kept in the query rather than the path because a standard scheme
-  // normalises its path, and a Windows path or one containing ".." must
-  // survive the round trip byte for byte.
-  return `${MEDIA_SCHEME}://file/?p=${encodeURIComponent(file)}`;
-}
-
-/**
- * Answers the media scheme, with byte ranges, so a long file can be scrubbed.
- * Called once the app is ready. Exported so the window test registers the
- * same handler the app uses rather than a stand-in written to pass.
- */
-function serveMedia() {
-  // Nothing in this app wants a camera, a microphone, a notification or a
-  // location, so no request for one can be genuine. The one it does make is a
-  // clipboard write, when Copy skill is pressed.
-  session.defaultSession.setPermissionRequestHandler((_wc, perm, done) => done(perm === 'clipboard-sanitized-write'));
-
-  protocol.handle(MEDIA_SCHEME, async (request) => {
-    const asked = new URL(request.url).searchParams.get('p');
-    if (!asked) return new Response('No file asked for', { status: 400 });
-
-    let file;
-    try {
-      file = fs.realpathSync(path.resolve(asked));
-    } catch (err) {
-      return new Response('Not found', { status: 404 });
-    }
-    if (!allowed.has(file)) return new Response('Not yours to read', { status: 403 });
-
-    const stat = await fsp.stat(file);
-    // A folder can be in the set (a dropped or chosen folder is), but only
-    // files are ever served out of it.
-    if (!stat.isFile()) return new Response('Not a file', { status: 403 });
-    const type = MEDIA_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
-
-    // Chromium asks for ranges as soon as anyone drags a playhead, and a
-    // handler that answers 200 with the whole file every time makes scrubbing
-    // a long file feel broken.
-    let start = 0;
-    let end = stat.size - 1;
-    let status = 200;
-    const range = /^bytes=(\d*)-(\d*)$/.exec(String(request.headers.get('range') || '').trim());
-    if (range && (range[1] || range[2])) {
-      if (range[1]) {
-        start = Number(range[1]);
-        if (range[2]) end = Math.min(end, Number(range[2]));
-      } else {
-        start = Math.max(0, stat.size - Number(range[2]));
-      }
-      if (start > end || start >= stat.size) {
-        return new Response('Range not satisfiable', {
-          status: 416,
-          headers: { 'Content-Range': `bytes */${stat.size}` },
-        });
-      }
-      status = 206;
-    }
-
-    const headers = {
-      'Content-Type': type,
-      'Content-Length': String(end - start + 1),
-      'Accept-Ranges': 'bytes',
-      // Local files only, so there is nowhere for this to be cached to.
-      'Cache-Control': 'no-store',
-    };
-    if (status === 206) headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`;
-
-    return new Response(Readable.toWeb(fs.createReadStream(file, { start, end })), { status, headers });
-  });
 }
 
 /* --- wiring ------------------------------------------------------------ */
@@ -285,23 +206,10 @@ const WINDOW_OPTIONS = {
     nodeIntegration: false,
     // The version for the start screen: a sandboxed preload cannot read
     // package.json, so it comes across on argv.
-    additionalArguments: ['--app-version=' + APP_VERSION],
+    // And the picker's kinds of video, so the page's sentences name those.
+    additionalArguments: ['--app-version=' + APP_VERSION, '--video-kinds=' + VIDEO_EXTENSIONS.join(',')],
   },
 };
-
-// A laptop at 1366x768 has about 728 pixels of height left for a window once
-// the taskbar (or the menu bar and Dock) is taken off, and a window opened
-// taller than that put the bottom of the screen, the main button included,
-// out of reach under the taskbar. So the window, and its minimum, are fitted
-// to the work area of the screen it opens on.
-function fitToScreen(opts) {
-  const area = screen.getPrimaryDisplay().workAreaSize;
-  const fit = { ...opts };
-  for (const [key, side] of [['width', 'width'], ['height', 'height'], ['minWidth', 'width'], ['minHeight', 'height']]) {
-    if (typeof fit[key] === 'number') fit[key] = Math.min(fit[key], area[side]);
-  }
-  return fit;
-}
 
 /*
  * Exported so test/window.test.cjs can register the same handlers against its
@@ -344,9 +252,7 @@ function registerHandlers({ argv = process.argv } = {}) {
     admit: async (paths) => {
       // One turn of the event loop first: the first handoff is read inside createTurn, before beltTurn is set.
       await null;
-      const list = paths.filter((p) => typeof p === 'string');
-      allowMedia(list);
-      const ok = list.filter((p) => { try { return allowed.has(fs.realpathSync(path.resolve(p))); } catch (err) { return false; } });
+      const ok = admit(paths);
       if (ok.length) lastOpenDir = path.dirname(path.resolve(ok[0]));
       return { paths: ok, layers: turnLayers(beltTurn && beltTurn.handoff ? beltTurn.handoff.args : []) };
     },
@@ -364,13 +270,9 @@ function registerHandlers({ argv = process.argv } = {}) {
 
   // Dropping a file is the same act of choosing as picking one, so it grants
   // the same permission. The paths can only have come from webUtils in the
-  // preload, and allowMedia drops anything that does not resolve on disk.
+  // preload, and admit drops anything that does not resolve on disk.
   ipcMain.handle('admit-dropped', async (_e, paths) => {
-    const list = (Array.isArray(paths) ? paths : [paths]).filter((p) => typeof p === 'string');
-    allowMedia(list);
-    const admitted = list.filter((p) => {
-      try { return allowed.has(fs.realpathSync(path.resolve(p))); } catch (err) { return false; }
-    });
+    const admitted = admit(paths);
     if (admitted.length) lastOpenDir = path.dirname(path.resolve(admitted[0]));
     return admitted;
   });
@@ -397,22 +299,7 @@ function registerHandlers({ argv = process.argv } = {}) {
   // skill. One fixed file inside the app; the page names no path.
   ipcMain.handle('skill-text', () => fs.readFileSync(path.join(__dirname, '..', 'agents', 'skills', 'justoverlay', 'SKILL.md'), 'utf8'));
 
-  // The GPL wants its notices readable by whoever has the app, not just by
-  // whoever finds the repo, so they open in a local window of their own. Also
-  // a local file, also no network.
-  ipcMain.handle('open-licences', () => {
-    if (licenceWindow && !licenceWindow.isDestroyed()) return licenceWindow.focus();
-    licenceWindow = new BrowserWindow({
-      width: 720,
-      height: 680,
-      title: words.t('Licences and credits'),
-      ...frame(),
-      webPreferences: { contextIsolation: true, nodeIntegration: false },
-    });
-    dress(licenceWindow);
-    licenceWindow.setMenuBarVisibility(false);
-    licenceWindow.loadFile(path.join(__dirname, 'renderer', 'licenses.html'));
-  });
+  ipcMain.handle('open-licences', () => openLicences(path.join(__dirname, 'renderer', 'licenses.html'), words.t('Licences and credits')));
 
   /* === WHAT JUST OVERLAY ACTUALLY DOES =================================
    *
@@ -530,7 +417,7 @@ function registerHandlers({ argv = process.argv } = {}) {
   ipcMain.handle('probe', async (_e, job) => {
     requireAllowed(plan.inputPaths(job));
     try {
-      return await engine.probe({ ffprobe: binary('ffprobe') }, job);
+      return await engine.probe({ ffprobe: binary('ffprobe'), ffmpeg: binary('ffmpeg') }, job);
     } catch (err) { throw friendlyError(err); }
   });
 
@@ -546,14 +433,8 @@ function registerHandlers({ argv = process.argv } = {}) {
     if (typeof file !== 'string') return '';
     requireAllowed([file]);
     if (frames.has(file)) return frames.get(file);
-    const made = await new Promise((resolve) => {
-      require('node:child_process').execFile(binary('ffmpeg'), [
-        '-hide_banner', '-loglevel', 'error', '-ss', '0.1', '-i', file,
-        '-frames:v', '1', '-vf', 'scale=208:-2', '-f', 'image2pipe', '-c:v', 'mjpeg', '-q:v', '5', '-',
-      ], { encoding: 'buffer', maxBuffer: 4 * 1024 * 1024, timeout: 20000 }, (err, out) => {
-        resolve(!err && out && out.length ? `data:image/jpeg;base64,${out.toString('base64')}` : '');
-      });
-    });
+    const out = await jpegOf(file);
+    const made = out.length ? `data:image/jpeg;base64,${out.toString('base64')}` : '';
     frames.set(file, made);
     return made;
   });
@@ -609,7 +490,7 @@ function registerHandlers({ argv = process.argv } = {}) {
       const ctl = engine.control();
       running = ctl;
       refused = false;
-      const measurements = await engine.probe({ ffprobe: binary('ffprobe') }, job);
+      const measurements = await engine.probe({ ffprobe: binary('ffprobe'), ffmpeg: binary('ffmpeg') }, job);
       const done = await engine.composite(binary('ffmpeg'), job, measurements, { out, ctl }, (p) => {
         if (win && !win.isDestroyed()) win.webContents.send('composite-progress', p);
       });

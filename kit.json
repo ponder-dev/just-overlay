@@ -1,0 +1,5 @@
+{
+  "main": ["chosen", "options", "family", "binaries", "picture", "hdr", "svg"],
+  "page": ["range2", "swatches", "tiles", "tabs", "studio"],
+  "scripts": ["make-licenses.mjs", "fetch-ffmpeg.mjs"]
+}

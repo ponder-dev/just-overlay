@@ -138,6 +138,7 @@
   #editor { --frame-vh: 33vh; }
 }
 @media (max-height: 700px) {
+  #start { --zone-top: 28px; --zone-foot: 24px; }   /* a long refusal, and the line under it, still clear the footer */
   #editor { --frame-vh: 17vh; --track-min: 96px; }
   /* At the least width the strip's right half needs the room: its heading and
      the three position boxes stay on their own lines instead of wrapping. */

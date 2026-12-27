@@ -8,12 +8,11 @@ app under **Licences and credits** in the footer.
 Just Overlay itself is **GPL-3.0-or-later**. See `LICENSE`.
 
 Two things are worth saying up front, because they keep this list short. Just
-Overlay has **no npm runtime dependencies at all**: nothing under
-`node_modules` ships, and the two packages listed there are build tooling. And
-it makes **no network calls**, so nothing here is a service, an API or a
+Overlay has **one npm runtime dependency**, resvg-js, which draws SVGs; the
+other packages listed there are build tooling. And it makes **no network calls**, so nothing here is a service, an API or a
 hosted model. Every component below runs on the machine it was installed on.
 
-There is exactly one bundled component, and it is FFmpeg.
+The bundled components are FFmpeg and resvg.
 
 ---
 
@@ -62,7 +61,7 @@ answer for your copy, and asking it is one command:
 ./vendor/ffmpeg/ffmpeg-darwin-arm64 -version
 ```
 
-`scripts/fetch-ffmpeg.mjs` is what downloads them, and it is the complete
+`scripts/kit/fetch-ffmpeg.mjs` is what downloads them, and it is the complete
 record of where they came from. It fetches every build, on every platform, from
 unchanged copies of the publishers' files kept in this project's own releases
 (github.com/ponder-dev/ffmpeg-builds), refuses any file whose SHA-256 is not
@@ -78,7 +77,7 @@ not then be told to go and install a video encoder.
 
 ### The nonfree check
 
-`scripts/fetch-ffmpeg.mjs` refuses any build configured `--enable-nonfree`, or
+`scripts/kit/fetch-ffmpeg.mjs` refuses any build configured `--enable-nonfree`, or
 any build carrying the string `nonfree and unredistributable` that such a build
 prints about itself. A nonfree build combines FFmpeg with code whose terms
 cannot be combined with the GPL, and the result may not be redistributed by
@@ -127,6 +126,23 @@ without anyone thinking about it. **libwebp** and **libaom** are what let a
 `.webp` or an `.avif` be laid on top of a video at all: an overlay asset is
 decoded by the same binary that does everything else, so the picture formats
 this app accepts are that build's picture formats.
+
+## resvg and resvg-js
+
+Draws an SVG layer at the size it is laid, in the window and on the command line.
+
+- Project: resvg, <https://github.com/RazrFalcon/resvg>, and its Node binding
+  resvg-js (`@resvg/resvg-js` 2.6.2), source at
+  <https://github.com/yisibl/resvg-js>
+- **Licence: MPL-2.0** (Mozilla Public License 2.0). Full text:
+  `licenses/mpl-2.0.txt`
+- **Used unmodified**: the package is installed from npm as published (the
+  version is pinned exactly in `package.json`) and nothing in it is changed,
+  patched or recompiled here. The MPL asks that the source of the files it
+  covers stay available, and it is, at the addresses above; this program's own
+  files are GPL-3.0-or-later and are separate files.
+- It ships as a prebuilt native module for each platform, installed beside the
+  app.
 
 ## Electron, Chromium and Node.js
 
@@ -182,7 +198,7 @@ Just Overlay meets them like this:
    at runtime and spawned as separate processes: nothing is statically linked
    into the app and nothing is patched. Drop your own GPL build in under the
    same filename and the app uses it instead.
-5. **Provenance.** `scripts/fetch-ffmpeg.mjs` records exactly where each binary
+5. **Provenance.** `scripts/kit/fetch-ffmpeg.mjs` records exactly where each binary
    came from, pins the one publisher that offers a hash, and checks every
    binary's own report of how it was built before allowing it to stay.
 
